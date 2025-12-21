@@ -73,6 +73,28 @@ namespace SinemaOtomasyonu2
 
         private void GirisYap(string user, string pass)
         {
+            // --- 1. ADMİN KONTROLÜ (ÖZEL) ---
+            if (user == "admin" && pass == "1234")
+            {
+                MessageBox.Show("Yönetici girişi başarılı! Hoş geldin Patron.", "Admin Paneli", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // Admin olduğunu Ana Sayfaya bildiriyoruz
+                FrmAnaSayfa.IsAdmin = true;
+                FrmAnaSayfa.AktifKullaniciID = -1; // Admin için özel ID (Çakışmasın)
+                FrmAnaSayfa.AktifKullaniciAd = "Yönetici";
+
+                // Ana sayfayı bul ve güncelle
+                FrmAnaSayfa anaSayfa = (FrmAnaSayfa)Application.OpenForms["FrmAnaSayfa"];
+                if (anaSayfa != null)
+                {
+                    anaSayfa.ButonlariGuncelle();
+                }
+
+                this.Close(); // Giriş formunu kapat
+                return;
+            }
+
+            // --- 2. NORMAL KULLANICI KONTROLÜ ---
             if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass)) { MessageBox.Show("Bilgileri doldurun."); return; }
             try
             {
@@ -90,12 +112,13 @@ namespace SinemaOtomasyonu2
                         // 1. Bilgileri Statik Değişkenlere Ata
                         FrmAnaSayfa.AktifKullaniciID = Convert.ToInt32(dr["Id"]);
                         FrmAnaSayfa.AktifKullaniciAd = dr["AdSoyad"].ToString();
+                        FrmAnaSayfa.IsAdmin = false; // Normal kullanıcı olduğunu belirt
 
-                        // 2. AÇIK OLAN ANA SAYFAYI BUL VE GÜNCELLE (GARANTİ YÖNTEM)
+                        // 2. AÇIK OLAN ANA SAYFAYI BUL VE GÜNCELLE
                         FrmAnaSayfa anaSayfa = (FrmAnaSayfa)Application.OpenForms["FrmAnaSayfa"];
                         if (anaSayfa != null)
                         {
-                            anaSayfa.ButonlariGuncelle(); // Ana sayfadaki o metodu zorla çalıştır
+                            anaSayfa.ButonlariGuncelle();
                         }
 
                         MessageBox.Show("Giriş Başarılı! Hoşgeldin " + FrmAnaSayfa.AktifKullaniciAd);
