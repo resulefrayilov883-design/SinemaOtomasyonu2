@@ -19,11 +19,18 @@ namespace SinemaOtomasyonu2
     {
         public string FilmAdi { get; set; } = "Film Seçimi";
 
+        // --- YENİ EKLENEN DEĞİŞKENLER (Veritabanına detaylı kayıt için) ---
+        public string Tarih { get; set; } = "";
+        public string Saat { get; set; } = "";
+        public string Mekan { get; set; } = "";
+        public string Salon { get; set; } = "";
+        // ------------------------------------------------------------------
+
         // Seçilen koltukları ve o koltuğa oturacak kişinin bilgisini tutan sözlük
         private Dictionary<string, YolcuBilgisi> koltukYolculari = new Dictionary<string, YolcuBilgisi>();
 
-        private int birimFiyat = 150;
-        private string suankiIslemdekiKoltuk = ""; // Hangi koltuk için bilgi giriliyor?
+        private decimal birimFiyat = 0; // Fiyat veritabanından gelecek
+        private string suankiIslemdekiKoltuk = "";
         private string _aktifKullaniciCinsiyet = "";
 
         // Renkler
@@ -31,9 +38,9 @@ namespace SinemaOtomasyonu2
         Color clrBos = Color.FromArgb(72, 202, 228);
         Color clrDolu = Color.FromArgb(230, 57, 70);
         Color clrSecili = Color.FromArgb(255, 183, 3);
-        Color clrErkek = Color.FromArgb(33, 150, 243);      // Erkek (Mavi)
-        Color clrKadin = Color.FromArgb(233, 30, 99);       // Kadın (Pembe)
-        Color clrIkili = Color.HotPink; // İkili Koltuk
+        Color clrErkek = Color.FromArgb(33, 150, 243);
+        Color clrKadin = Color.FromArgb(233, 30, 99);
+        Color clrIkili = Color.HotPink;
 
         // UI
         Label lblFiyat;
@@ -42,9 +49,24 @@ namespace SinemaOtomasyonu2
         TextBox txtMisafirAd, txtMisafirYas;
         ComboBox cmbMisafirCinsiyet;
 
+        // --- 1. YAPICI METOT (BOŞ) ---
         public FrmKoltuk()
         {
-            this.Text = "Sinema Salonu";
+            BaslangicAyarlari();
+        }
+
+        // --- 2. YAPICI METOT (FİLM ADI İLE) ---
+        public FrmKoltuk(string filmAdi)
+        {
+            this.FilmAdi = filmAdi;
+            BaslangicAyarlari();
+            FilmFiyatiniGetir(); // Fiyatı veritabanından çek
+        }
+
+        // Ortak Ayarlar
+        private void BaslangicAyarlari()
+        {
+            this.Text = "Sinema Salonu - " + FilmAdi;
             this.WindowState = FormWindowState.Maximized;
             this.FormBorderStyle = FormBorderStyle.None;
             this.BackColor = clrZemin;
@@ -54,6 +76,28 @@ namespace SinemaOtomasyonu2
             ArayuzuKur();
             MisafirPaneliniKur();
             DoluKoltuklariGetir();
+        }
+
+        private void FilmFiyatiniGetir()
+        {
+            try
+            {
+                using (SqlConnection con = Veritabani.BaglantiGetir())
+                {
+                    con.Open();
+                    SqlCommand cmd = new SqlCommand("SELECT Fiyat FROM Filmler WHERE Ad=@ad", con);
+                    cmd.Parameters.AddWithValue("@ad", this.FilmAdi);
+                    object sonuc = cmd.ExecuteScalar();
+
+                    if (sonuc != null && sonuc != DBNull.Value)
+                        birimFiyat = Convert.ToDecimal(sonuc);
+                    else
+                        birimFiyat = 150;
+                }
+            }
+            catch { birimFiyat = 150; }
+
+            GuncelleFiyat();
         }
 
         private void AktifKullaniciCinsiyetiniOgren()
@@ -75,7 +119,6 @@ namespace SinemaOtomasyonu2
 
         private void ArayuzuKur()
         {
-            // ÜST PANEL
             Panel pnlUst = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.FromArgb(30, 30, 35) };
             this.Controls.Add(pnlUst);
 
@@ -87,7 +130,6 @@ namespace SinemaOtomasyonu2
             Label lblBaslik = new Label { Text = FilmAdi, Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Color.White, Location = new Point(30, 25), AutoSize = true };
             pnlUst.Controls.Add(lblBaslik);
 
-            // RENK AÇIKLAMALARI (LEGEND)
             int legendX = (Screen.PrimaryScreen.Bounds.Width / 2) - 400;
             RenkKutusuEkle(pnlUst, "Dolu", clrDolu, legendX);
             RenkKutusuEkle(pnlUst, "Boş", clrBos, legendX + 100);
@@ -95,7 +137,6 @@ namespace SinemaOtomasyonu2
             RenkKutusuEkle(pnlUst, "Erkek", clrErkek, legendX + 320);
             RenkKutusuEkle(pnlUst, "Kadın", clrKadin, legendX + 420);
 
-            // ALT PANEL
             Panel pnlAlt = new Panel { Dock = DockStyle.Bottom, Height = 150, BackColor = clrZemin };
             this.Controls.Add(pnlAlt);
 
@@ -108,10 +149,9 @@ namespace SinemaOtomasyonu2
             btnOdemeYap.Click += BtnOdemeYap_Click;
             pnlAlt.Controls.Add(btnOdemeYap);
 
-            lblFiyat = new Label { Text = "0 TL", ForeColor = clrSecili, Font = new Font("Segoe UI", 16, FontStyle.Bold), AutoSize = true, Location = new Point(btnOdemeYap.Right + 20, 95) };
+            lblFiyat = new Label { Text = "0 TL\n(" + birimFiyat.ToString("C0") + "/adet)", ForeColor = clrSecili, Font = new Font("Segoe UI", 12, FontStyle.Bold), AutoSize = true, Location = new Point(btnOdemeYap.Right + 20, 85) };
             pnlAlt.Controls.Add(lblFiyat);
 
-            // KOLTUK ALANI
             Panel pnlSalon = new Panel { Dock = DockStyle.Fill, BackColor = clrZemin };
             this.Controls.Add(pnlSalon);
             pnlSalon.BringToFront();
@@ -129,7 +169,6 @@ namespace SinemaOtomasyonu2
             {
                 int currentX = startX;
                 string siraNo = siralar[r];
-
                 for (int c = 1; c <= 2; c++) { KoltukEkle(pnlSalon, siraNo + c, currentX, startY + (r * (koltukSize + gap))); currentX += koltukSize + gap; }
                 currentX += 60;
                 for (int c = 3; c <= 12; c++) { KoltukEkle(pnlSalon, siraNo + c, currentX, startY + (r * (koltukSize + gap))); currentX += koltukSize + gap; }
@@ -195,7 +234,7 @@ namespace SinemaOtomasyonu2
 
             if (pnlMisafirBilgi.Visible == true && btn.Name != suankiIslemdekiKoltuk)
             {
-                MessageBox.Show("Lütfen önce seçtiğiniz koltuğun (" + suankiIslemdekiKoltuk + ") yolcu bilgilerini doldurup ONAYLA butonuna basınız.\nVeya o koltuğa tekrar tıklayarak seçimi iptal ediniz.", "İşlem Devam Ediyor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Lütfen önce seçtiğiniz koltuğun bilgilerini tamamlayınız.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -249,7 +288,11 @@ namespace SinemaOtomasyonu2
             pnlMisafirBilgi.Visible = false; suankiIslemdekiKoltuk = ""; GuncelleFiyat();
         }
 
-        private void GuncelleFiyat() { lblFiyat.Text = (koltukYolculari.Count * birimFiyat) + " TL"; }
+        private void GuncelleFiyat()
+        {
+            lblFiyat.Text = (koltukYolculari.Count * birimFiyat).ToString("C0");
+        }
+
         private Bitmap KoltukResmiCiz(Color renk, string numara)
         {
             Bitmap bmp = new Bitmap(50, 50);
@@ -275,26 +318,21 @@ namespace SinemaOtomasyonu2
             try { using (SqlConnection con = Veritabani.BaglantiGetir()) { con.Open(); SqlCommand cmd = new SqlCommand("SELECT KoltukNo FROM Biletler", con); SqlDataReader dr = cmd.ExecuteReader(); while (dr.Read()) { string kNo = dr["KoltukNo"].ToString(); Control[] c = this.Controls.Find(kNo, true); if (c.Length > 0 && c[0] is Button) { Button btn = (Button)c[0]; btn.BackgroundImage = KoltukResmiCiz(clrDolu, btn.Name); btn.Tag = "Dolu"; btn.Enabled = false; } } } } catch { }
         }
 
-        // --- GÜNCELLENEN ÖDEME BUTONU ---
         private void BtnOdemeYap_Click(object sender, EventArgs e)
         {
             if (koltukYolculari.Count == 0) { MessageBox.Show("Lütfen koltuk seçiniz."); return; }
 
             if (pnlMisafirBilgi.Visible)
             {
-                MessageBox.Show("Lütfen son seçtiğiniz koltuğun bilgilerini tamamlayıp ONAYLA butonuna basınız.", "İşlem Yarım Kaldı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Lütfen bilgileri onaylayınız.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // --- DEĞİŞİKLİK BURADA: Sadece admin değilse ve kimlik eksikse uyar ---
             if (!FrmAnaSayfa.IsAdmin && !TcKimlikVarMi(FrmAnaSayfa.AktifKullaniciID))
             {
-                DialogResult cevap = MessageBox.Show("Bilet işlemini tamamlamak için T.C. Kimlik veya Pasaport numaranız gereklidir. Profilinize gidip eklemek ister misiniz?", "Eksik Bilgi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (cevap == DialogResult.Yes)
-                {
-                    new FrmHesabim().ShowDialog();
-                }
-                return; // İşlemi durdur
+                DialogResult cevap = MessageBox.Show("Bilet işlemini tamamlamak için T.C. Kimlik numaranız gereklidir. Eklemek ister misiniz?", "Eksik Bilgi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (cevap == DialogResult.Yes) new FrmHesabim().ShowDialog();
+                return;
             }
 
             bool kartKayitli = KartKayitliMi(FrmAnaSayfa.AktifKullaniciID);
@@ -313,7 +351,6 @@ namespace SinemaOtomasyonu2
             }
         }
 
-        // --- TC/YKN KONTROL METODU ---
         private bool TcKimlikVarMi(int userId)
         {
             try
@@ -349,25 +386,77 @@ namespace SinemaOtomasyonu2
             return kayitli;
         }
 
+        // --- GÜNCELLENEN METOT: TÜM DETAYLARI KAYDEDER VE BİLETLERİMİ AÇAR ---
+        // FrmKoltuk.cs içindeki BiletleriOlustur metodunu komple sil ve bunu yapıştır:
         private void BiletleriOlustur()
         {
-            using (SqlConnection con = Veritabani.BaglantiGetir())
+            // 1. Film ID'sini Bulmaya Çalış (Bulamazsa dert etme, 0 kalsın)
+            int filmId = 0;
+            try
             {
-                con.Open();
-                foreach (var item in koltukYolculari)
+                using (SqlConnection baglanti = Veritabani.BaglantiGetir())
                 {
-                    string koltukNo = item.Key;
-                    YolcuBilgisi yolcu = item.Value;
-
-                    SqlCommand cmd = new SqlCommand("INSERT INTO Biletler (KoltukNo, AdSoyad, Fiyat) VALUES (@k, @a, @f)", con);
-                    cmd.Parameters.AddWithValue("@k", koltukNo);
-                    cmd.Parameters.AddWithValue("@a", yolcu.AdSoyad);
-                    cmd.Parameters.AddWithValue("@f", birimFiyat);
-                    cmd.ExecuteNonQuery();
+                    baglanti.Open();
+                    SqlCommand idCmd = new SqlCommand("SELECT Id FROM Filmler WHERE Ad=@ad", baglanti);
+                    idCmd.Parameters.AddWithValue("@ad", FilmAdi);
+                    object sonuc = idCmd.ExecuteScalar();
+                    if (sonuc != null) filmId = Convert.ToInt32(sonuc);
                 }
             }
-            MessageBox.Show("İşlem Başarılı! İyi seyirler dileriz.", "Biletiva", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            this.Close();
+            catch { filmId = 0; } // Hata olursa 0 olsun, veritabanı artık buna izin veriyor.
+
+            // 2. Kayıt İşlemi (Hatasız)
+            try
+            {
+                using (SqlConnection con = Veritabani.BaglantiGetir())
+                {
+                    con.Open();
+                    foreach (var item in koltukYolculari)
+                    {
+                        string koltukNo = item.Key;
+                        YolcuBilgisi yolcu = item.Value;
+
+                        string sql = @"INSERT INTO Biletler 
+                               (KullaniciId, FilmId, FilmAdi, Tarih, Saat, Mekan, Salon, KoltukNo, AdSoyad, Fiyat) 
+                               VALUES 
+                               (@uid, @fid, @film, @tarih, @saat, @mekan, @salon, @k, @a, @f)";
+
+                        SqlCommand cmd = new SqlCommand(sql, con);
+                        cmd.Parameters.AddWithValue("@uid", FrmAnaSayfa.AktifKullaniciID);
+
+                        // Eğer ID 0 ise veritabanına NULL gönder (DBNull.Value), değilse ID'yi gönder
+                        if (filmId == 0) cmd.Parameters.AddWithValue("@fid", DBNull.Value);
+                        else cmd.Parameters.AddWithValue("@fid", filmId);
+
+                        cmd.Parameters.AddWithValue("@film", FilmAdi);
+                        cmd.Parameters.AddWithValue("@tarih", Tarih);
+                        cmd.Parameters.AddWithValue("@saat", Saat);
+                        cmd.Parameters.AddWithValue("@mekan", Mekan);
+                        cmd.Parameters.AddWithValue("@salon", Salon);
+                        cmd.Parameters.AddWithValue("@k", koltukNo);
+                        cmd.Parameters.AddWithValue("@a", yolcu.AdSoyad);
+                        cmd.Parameters.AddWithValue("@f", birimFiyat);
+
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+
+                // 3. Başarılı Mesajı ve YÖNLENDİRME
+                MessageBox.Show("Ödeme işleminiz başarıyla tamamlandı.\nBiletlerim sayfasına yönlendiriliyorsunuz.", "Teşekkürler", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                this.Hide();
+
+                // Biletlerim Sayfasını Aç
+                FrmBiletlerim frm = new FrmBiletlerim();
+                frm.ShowDialog();
+
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                // Artık buraya düşme ihtimali çok düşük ama düşerse hatayı görelim
+                MessageBox.Show("Kayıt sırasında beklenmedik hata: " + ex.Message);
+            }
         }
     }
 }

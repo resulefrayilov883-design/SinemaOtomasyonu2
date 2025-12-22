@@ -61,6 +61,12 @@
     <Compile Include="FrmAnaSayfa.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="FrmBiletlerim.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FrmBiletlerim.Designer.cs">
+      <DependentUpon>FrmBiletlerim.cs</DependentUpon>
+    </Compile>
     <Compile Include="FrmDetay.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -82,6 +88,12 @@
     </Compile>
     <Compile Include="FrmSeanslar.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FrmSeansSecimi.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FrmSeansSecimi.Designer.cs">
+      <DependentUpon>FrmSeansSecimi.cs</DependentUpon>
     </Compile>
     <Compile Include="FrmSepet.cs">
       <SubType>Form</SubType>

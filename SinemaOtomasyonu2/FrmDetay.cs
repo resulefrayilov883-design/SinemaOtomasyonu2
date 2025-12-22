@@ -155,7 +155,6 @@ namespace SinemaOtomasyonu2
             }
 
             // Sepet Sınıfına Ekle
-            // lblFiyat.Text örneğin "Bilet: 150 TL" şeklinde, olduğu gibi gönderiyoruz, Sepet formunda temizleriz.
             Sepet.Ekle(_filmAdi, lblFiyat.Text);
 
             DialogResult cvp = MessageBox.Show("Film sepete eklendi! Sepete gitmek ister misiniz?", "Başarılı", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
@@ -188,11 +187,14 @@ namespace SinemaOtomasyonu2
             }
             // ------------------------------------------------
 
-            // Her şey tamamsa veya Admin ise Koltuk Sayfasına git
+            // *** GÜNCELLEME BURADA YAPILDI ***
+            // Direkt Koltuk Seçimi Yerine -> Önce Şehir/Seans Seçim Ekranına Git
             this.Hide();
-            FrmKoltuk koltukFormu = new FrmKoltuk();
-            koltukFormu.FilmAdi = lblAd.Text;
-            koltukFormu.ShowDialog();
+
+            // FrmKoltuk YERİNE FrmSeansSecimi AÇILIYOR
+            FrmSeansSecimi seansSecimFormu = new FrmSeansSecimi(lblAd.Text);
+            seansSecimFormu.ShowDialog();
+
             this.Show();
         }
 

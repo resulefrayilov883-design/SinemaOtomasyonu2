@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using System.Data.SqlClient;
+using System.Data; // DataTable için gerekli
 
 namespace SinemaOtomasyonu2
 {
@@ -28,7 +29,7 @@ namespace SinemaOtomasyonu2
             this.BackColor = clrZemin;
 
             ArayuzuKur();
-            ListeyiDoldur();
+            ListeyiDoldur(); // Veritabanından çekerek dolduracak
         }
 
         private void ArayuzuKur()
@@ -40,7 +41,7 @@ namespace SinemaOtomasyonu2
             // 2. GERİ DÖN BUTONU
             btnGeri = new Button { Text = "⬅", ForeColor = clrMor, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 24, FontStyle.Bold), Size = new Size(60, 60), Location = new Point(20, 10), Cursor = Cursors.Hand };
             btnGeri.FlatAppearance.BorderSize = 0;
-            btnGeri.Click += (s, e) => this.Close(); // Sayfayı kapatır, geriye döner
+            btnGeri.Click += (s, e) => this.Close();
             pnlHeader.Controls.Add(btnGeri);
 
             Label lblBaslik = new Label { Text = "SEPETİM", Location = new Point(100, 25), Font = new Font("Segoe UI", 20, FontStyle.Bold), AutoSize = true, ForeColor = clrMor };
@@ -48,7 +49,6 @@ namespace SinemaOtomasyonu2
 
             // --- MERKEZ KUTU (FORM ORTASI) ---
             pnlMerkez = new Panel { Size = new Size(900, 600), BackColor = Color.White, Padding = new Padding(30) };
-            // Ekranın tam ortasına konumlandır
             pnlMerkez.Location = new Point((Screen.PrimaryScreen.Bounds.Width - pnlMerkez.Width) / 2, (Screen.PrimaryScreen.Bounds.Height - pnlMerkez.Height) / 2 + 40);
             pnlMerkez.Paint += (s, e) => ControlPaint.DrawBorder(e.Graphics, pnlMerkez.ClientRectangle, Color.LightGray, ButtonBorderStyle.Solid);
             this.Controls.Add(pnlMerkez);
@@ -64,10 +64,14 @@ namespace SinemaOtomasyonu2
                 AllowUserToAddRows = false,
                 BackgroundColor = Color.WhiteSmoke,
                 BorderStyle = BorderStyle.None,
-                RowTemplate = { Height = 50 }, // Satır yüksekliği
+                RowTemplate = { Height = 50 },
                 ColumnHeadersHeight = 50
             };
-            dgvSepet.Columns.Add("Film", "Film Adı");
+
+            // Kolonları Veritabanına Göre Hazırla (ID Gizli Olacak)
+            dgvSepet.Columns.Add("Id", "ID"); // Gizli ID kolonu
+            dgvSepet.Columns["Id"].Visible = false;
+            dgvSepet.Columns.Add("FilmAdi", "Film Adı");
             dgvSepet.Columns.Add("Fiyat", "Fiyat");
 
             // Tablo Tasarımı
@@ -95,29 +99,78 @@ namespace SinemaOtomasyonu2
             pnlAlt.Controls.Add(btnSatinAl);
         }
 
+        // --- GÜNCELLENEN METOT: VERİTABANINDAN ÇEKME ---
         private void ListeyiDoldur()
         {
             dgvSepet.Rows.Clear();
             decimal toplam = 0;
-            foreach (var item in Sepet.MevcutUrunler)
+
+            // Eğer kullanıcı giriş yapmadıysa ve Admin değilse listeleme yapma
+            if (FrmAnaSayfa.AktifKullaniciID == 0 && !FrmAnaSayfa.IsAdmin) return;
+
+            // Admin ise geçici ID kullanabiliriz veya tümünü çekebiliriz (Şimdilik ID=9999 varsayalım)
+            int userId = FrmAnaSayfa.AktifKullaniciID;
+            if (userId == 0 && FrmAnaSayfa.IsAdmin) userId = 9999;
+
+            try
             {
-                dgvSepet.Rows.Add(item.FilmAdi, item.Fiyat);
-                // Fiyattan " TL" ibaresini atıp sayıya çeviriyoruz
-                decimal fiyat = 0;
-                string temizFiyat = item.Fiyat.Replace(" TL", "").Replace("Bilet: ", "").Trim();
-                decimal.TryParse(temizFiyat, out fiyat);
-                toplam += fiyat;
+                using (SqlConnection con = Veritabani.BaglantiGetir())
+                {
+                    con.Open();
+                    // Kullanıcıya ait sepet verilerini çek
+                    string sql = "SELECT Id, FilmAdi, Fiyat FROM Sepet WHERE KullaniciId = @uid ORDER BY EklenmeTarihi DESC";
+                    SqlCommand cmd = new SqlCommand(sql, con);
+                    cmd.Parameters.AddWithValue("@uid", userId);
+
+                    SqlDataReader dr = cmd.ExecuteReader();
+                    while (dr.Read())
+                    {
+                        string id = dr["Id"].ToString();
+                        string film = dr["FilmAdi"].ToString();
+                        string fiyatStr = dr["Fiyat"].ToString();
+
+                        dgvSepet.Rows.Add(id, film, fiyatStr);
+
+                        // Fiyat Hesaplama
+                        decimal fiyat = 0;
+                        string temizFiyat = fiyatStr.Replace(" TL", "").Replace("Bilet: ", "").Trim();
+                        decimal.TryParse(temizFiyat, out fiyat);
+                        toplam += fiyat;
+                    }
+                }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Sepet listelenirken hata: " + ex.Message);
+            }
+
             lblToplam.Text = "Toplam: " + toplam + " TL";
         }
 
+        // --- GÜNCELLENEN METOT: VERİTABANINDAN SİLME ---
         private void UrunuSil()
         {
             if (dgvSepet.SelectedRows.Count > 0)
             {
-                int index = dgvSepet.SelectedRows[0].Index;
-                Sepet.Sil(index);
-                ListeyiDoldur();
+                // Seçilen satırın gizli ID hücresini al
+                int secilenId = Convert.ToInt32(dgvSepet.SelectedRows[0].Cells["Id"].Value);
+
+                try
+                {
+                    using (SqlConnection con = Veritabani.BaglantiGetir())
+                    {
+                        con.Open();
+                        SqlCommand cmd = new SqlCommand("DELETE FROM Sepet WHERE Id = @id", con);
+                        cmd.Parameters.AddWithValue("@id", secilenId);
+                        cmd.ExecuteNonQuery();
+                    }
+                    // Listeyi Yenile
+                    ListeyiDoldur();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Silme hatası: " + ex.Message);
+                }
             }
             else { MessageBox.Show("Lütfen silinecek bir film seçin."); }
         }
@@ -125,10 +178,10 @@ namespace SinemaOtomasyonu2
         // --- SATIN ALMA VE KURAL KONTROLÜ ---
         private void BtnSatinAl_Click(object sender, EventArgs e)
         {
-            if (Sepet.MevcutUrunler.Count == 0) { MessageBox.Show("Sepetiniz boş."); return; }
+            if (dgvSepet.Rows.Count == 0) { MessageBox.Show("Sepetiniz boş."); return; }
             if (dgvSepet.SelectedRows.Count == 0) { MessageBox.Show("Lütfen koltuk seçimi yapmak istediğiniz filmi listeden seçiniz."); return; }
 
-            // Giriş Kontrolü (Admin veya Normal)
+            // Giriş Kontrolü
             if (FrmAnaSayfa.AktifKullaniciID == 0 && !FrmAnaSayfa.IsAdmin)
             {
                 MessageBox.Show("Lütfen önce giriş yapınız.");
@@ -165,17 +218,14 @@ namespace SinemaOtomasyonu2
 
         private void PerdeyeGit()
         {
-            // Seçili filmi al
-            string seciliFilm = dgvSepet.SelectedRows[0].Cells[0].Value.ToString();
+            // Seçili filmi al (Hücre 1: FilmAdi)
+            string seciliFilm = dgvSepet.SelectedRows[0].Cells["FilmAdi"].Value.ToString();
 
             this.Hide();
-            FrmKoltuk koltukFormu = new FrmKoltuk();
-            koltukFormu.FilmAdi = seciliFilm;
-            koltukFormu.ShowDialog();
 
-            // İstersen satın alınan ürünü listeden silebilirsin:
-            // int index = dgvSepet.SelectedRows[0].Index;
-            // Sepet.Sil(index);
+            // FrmSeansSecimi formuna yönlendiriyoruz (Çünkü önce seans seçilmeli)
+            FrmSeansSecimi seansFormu = new FrmSeansSecimi(seciliFilm);
+            seansFormu.ShowDialog();
 
             this.Close();
         }
@@ -198,7 +248,6 @@ namespace SinemaOtomasyonu2
                         string d = dr["DogumTarihi"] != DBNull.Value ? dr["DogumTarihi"].ToString() : "";
                         string t = dr["KimlikNo"] != DBNull.Value ? dr["KimlikNo"].ToString() : "";
 
-                        // Üçü de dolu olmalı
                         if (!string.IsNullOrWhiteSpace(c) && !string.IsNullOrWhiteSpace(d) && !string.IsNullOrWhiteSpace(t))
                         {
                             return true;
@@ -210,7 +259,6 @@ namespace SinemaOtomasyonu2
             return false;
         }
 
-        // Ekran boyutu değişirse ortalamayı koru
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);

@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using System.Data.SqlClient;
 using System.Collections.Generic;
 using System.Linq;
+using System.Diagnostics;
 
 namespace SinemaOtomasyonu2
 {
@@ -15,75 +16,37 @@ namespace SinemaOtomasyonu2
         Color clrZemin = Color.FromArgb(245, 245, 247);
         Color clrCizgi = Color.FromArgb(230, 230, 230);
         Color clrGriIcon = Color.FromArgb(200, 200, 200);
+        Color clrAktifMenu = Color.FromArgb(240, 230, 255);
 
+        // UI Kontrolleri
+        Panel pnlSolMenu;
+        Panel pnlSagIcerik;
+        Button aktifButon = null;
+
+        // Bilgilerim Sayfası Kontrolleri (Resim yok)
         TextBox txtAd, txtSoyad, txtEmail, txtTelefon, txtKimlik;
         Label lblKimlikBaslik;
         ComboBox cmbUlke, cmbSehir, cmbCinsiyet;
         DateTimePicker dtpDogum;
-        Panel pnlMerkezKutu;
-        PictureBox pbProfilResmi;
-        Button btnResimSec, btnKaydet;
+        Button btnKaydet;
 
-        // --- ÜLKE VE ŞEHİR VERİ SETİ (10 ÜLKE + TÜRKİYE 81 İL) ---
+        // Aktif panel referansı (Resize için)
+        Panel aktifIcerikPaneli = null;
+
+        // Veri Seti
         Dictionary<string, List<string>> ulkeSehirData = new Dictionary<string, List<string>>()
         {
-            { "Türkiye", new List<string> {
-                "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Ankara", "Antalya", "Ardahan", "Artvin", "Aydın",
-                "Balıkesir", "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa",
-                "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan", "Erzurum", "Eskişehir",
-                "Gaziantep", "Giresun", "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir",
-                "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri", "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis", "Kocaeli", "Konya", "Kütahya",
-                "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde", "Ordu", "Osmaniye", "Rize",
-                "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon", "Tunceli",
-                "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak"
-            }},
-            { "Almanya", new List<string> { "Berlin", "Münih", "Hamburg", "Frankfurt", "Köln" } },
-            { "Amerika Birleşik Devletleri", new List<string> { "New York", "Los Angeles", "Chicago", "Miami", "Washington" } },
-            { "Azerbaycan", new List<string> { "Bakü", "Gence", "Sumgayıt", "Nahçıvan", "Lankaran" } },
-            { "İngiltere", new List<string> { "Londra", "Manchester", "Liverpool", "Birmingham" } },
-            { "Fransa", new List<string> { "Paris", "Lyon", "Marsilya", "Nice" } },
-            { "İtalya", new List<string> { "Roma", "Milano", "Napoli", "Venedik" } },
-            { "Rusya", new List<string> { "Moskova", "St. Petersburg", "Kazan", "Novosibirsk" } },
-            { "Japonya", new List<string> { "Tokyo", "Osaka", "Kyoto", "Yokohama" } },
-            { "Çin", new List<string> { "Pekin", "Şanghay", "Shenzhen", "Guangzhou" } }
+            { "Türkiye", new List<string> { "Adana", "Ankara", "Antalya", "Bursa", "İstanbul", "İzmir", "Konya", "Samsun", "Trabzon" } },
+            { "Almanya", new List<string> { "Berlin", "Münih", "Hamburg" } },
+            { "Amerika Birleşik Devletleri", new List<string> { "New York", "Los Angeles" } },
+            { "Azerbaycan", new List<string> { "Bakü", "Gence" } }
         };
 
         public FrmHesabim()
         {
             InitializeComponentFix();
             ArayuzuOlustur();
-        }
-
-        protected override void OnLoad(EventArgs e)
-        {
-            base.OnLoad(e);
-
-            // --- SENARYO 1: ADMİN GİRİŞİ ---
-            if (FrmAnaSayfa.IsAdmin)
-            {
-                txtAd.Text = "Sistem";
-                txtSoyad.Text = "Yöneticisi";
-                txtEmail.Text = "admin@biletmatik.com";
-                txtTelefon.Text = "5550000000";
-                txtKimlik.Text = "00000000000";
-                cmbUlke.SelectedIndex = 0;
-
-                btnKaydet.Enabled = false;
-                btnKaydet.Text = "Yönetici (Değiştirilemez)";
-                btnKaydet.BackColor = Color.Gray;
-                MessageBox.Show("Yönetici modundasınız. Profil bilgileri sadece gösterim amaçlıdır.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            // --- SENARYO 2: NORMAL KULLANICI GİRİŞİ ---
-            else if (FrmAnaSayfa.AktifKullaniciID > 0)
-            {
-                BilgileriYukle();
-            }
-            // --- SENARYO 3: GİRİŞ YAPILMAMIŞ ---
-            else
-            {
-                MessageBox.Show("Lütfen önce giriş yapınız.");
-                this.Close();
-            }
+            Sayfa_Bilgilerim();
         }
 
         private void InitializeComponentFix() { this.DoubleBuffered = true; }
@@ -92,227 +55,417 @@ namespace SinemaOtomasyonu2
         {
             this.Text = "Hesabım - Bilet Matik";
             this.WindowState = FormWindowState.Maximized;
+            this.FormBorderStyle = FormBorderStyle.None;
             this.BackColor = clrZemin;
 
-            // --- SOL MENÜ ---
-            Panel pnlSol = new Panel { Dock = DockStyle.Left, Width = 280, BackColor = Color.White };
-            pnlSol.Paint += (s, e) => e.Graphics.DrawLine(new Pen(clrCizgi), 279, 0, 279, pnlSol.Height);
-            this.Controls.Add(pnlSol);
+            // --- 1. SOL MENÜ PANELİ ---
+            pnlSolMenu = new Panel { Dock = DockStyle.Left, Width = 280, BackColor = Color.White };
+            pnlSolMenu.Paint += (s, e) => e.Graphics.DrawLine(new Pen(clrCizgi), 279, 0, 279, pnlSolMenu.Height);
+            this.Controls.Add(pnlSolMenu);
 
-            int menuY = 40;
-            // İSTEDİĞİN YENİ MENÜ SIRALAMASI
-            menuY = SolMenuButonEkle(pnlSol, "👤  Bilgilerim", menuY, true);
-            menuY = SolMenuButonEkle(pnlSol, "🎫  Biletlerim", menuY, false);
-            menuY = SolMenuButonEkle(pnlSol, "💳  Kredilerim", menuY, false);
-            menuY = SolMenuButonEkle(pnlSol, "🛡️  Güvenlik", menuY, false);
-            menuY = SolMenuButonEkle(pnlSol, "⚙️  Ayarlar", menuY, false);
-            menuY = SolMenuButonEkle(pnlSol, "ℹ️  Hakkında", menuY, false);
-            menuY = SolMenuButonEkle(pnlSol, "📱  Bize Ulaşın", menuY, false);
-
-            Button btnCikis = new Button { Text = "🚪  Çıkış Yap", Size = new Size(240, 45), Location = new Point(20, this.Height - 100), FlatStyle = FlatStyle.Flat, ForeColor = Color.Red, Font = new Font("Segoe UI", 10, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
-            btnCikis.Click += (s, e) => { FrmAnaSayfa.AktifKullaniciID = 0; FrmAnaSayfa.IsAdmin = false; FrmAnaSayfa ana = (FrmAnaSayfa)Application.OpenForms["FrmAnaSayfa"]; if (ana != null) { ana.ButonlariGuncelle(); ana.CikisYapildi(); } this.Close(); };
-            pnlSol.Controls.Add(btnCikis);
-
-            // --- MERKEZİ İÇERİK ---
-            Panel pnlIcerikTasiyici = new Panel { Dock = DockStyle.Fill };
-            this.Controls.Add(pnlIcerikTasiyici);
-
-            Label lblBaslik = new Label { Text = "Bilgilerim", Font = new Font("Segoe UI", 24, FontStyle.Bold), Location = new Point(60, 40), AutoSize = true };
-            pnlIcerikTasiyici.Controls.Add(lblBaslik);
-
-            pnlMerkezKutu = new Panel { Size = new Size(1000, 780), BackColor = Color.White };
-            pnlMerkezKutu.Location = new Point((Screen.PrimaryScreen.Bounds.Width - pnlMerkezKutu.Width - 280) / 2 + 50, 110);
-            pnlIcerikTasiyici.Controls.Add(pnlMerkezKutu);
-
-            // PROFİL RESMİ
-            pbProfilResmi = new PictureBox { Size = new Size(130, 130), Location = new Point(435, 30), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.WhiteSmoke, Cursor = Cursors.Hand };
-            pbProfilResmi.Paint += (s, e) => {
-                GraphicsPath p = new GraphicsPath(); p.AddEllipse(0, 0, pbProfilResmi.Width, pbProfilResmi.Height); pbProfilResmi.Region = new Region(p); e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                if (pbProfilResmi.Image == null) { using (SolidBrush brush = new SolidBrush(clrGriIcon)) { e.Graphics.FillEllipse(brush, 40, 25, 50, 50); GraphicsPath sh = new GraphicsPath(); sh.AddArc(15, 80, 100, 80, 180, 180); sh.CloseFigure(); e.Graphics.FillPath(brush, sh); } }
-                e.Graphics.DrawEllipse(new Pen(clrCizgi, 3), 1, 1, pbProfilResmi.Width - 3, pbProfilResmi.Height - 3);
+            // --- DEĞİŞİKLİK: X BUTONU SAĞ ÜST KÖŞEYE ALINDI VE HATASI DÜZELTİLDİ ---
+            Button btnKapat = new Button
+            {
+                Text = "X",
+                Size = new Size(50, 50),
+                Location = new Point(Screen.PrimaryScreen.Bounds.Width - 60, 10), // Sağ Üst Köşe
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.Black,
+                BackColor = Color.Transparent,
+                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                Cursor = Cursors.Hand
             };
-            pbProfilResmi.Click += (s, e) => ResimSec();
-            pnlMerkezKutu.Controls.Add(pbProfilResmi);
+            btnKapat.FlatAppearance.BorderSize = 0;
+            btnKapat.FlatAppearance.MouseOverBackColor = Color.Red;
 
-            btnResimSec = new Button { Text = "+", Size = new Size(35, 35), Location = new Point(540, 125), FlatStyle = FlatStyle.Flat, BackColor = clrMor, ForeColor = Color.White, Font = new Font("Segoe UI", 14, FontStyle.Bold), Cursor = Cursors.Hand };
-            btnResimSec.FlatAppearance.BorderSize = 0;
-            btnResimSec.Paint += (s, e) => { GraphicsPath p = new GraphicsPath(); p.AddEllipse(0, 0, btnResimSec.Width, btnResimSec.Height); btnResimSec.Region = new Region(p); };
-            btnResimSec.Click += (s, e) => ResimSec();
-            pnlMerkezKutu.Controls.Add(btnResimSec);
-            btnResimSec.BringToFront();
+            // HATA DÜZELTİLDİ: MouseOverForeColor yerine event kullanıyoruz
+            btnKapat.MouseEnter += (s, e) => { btnKapat.ForeColor = Color.White; };
+            btnKapat.MouseLeave += (s, e) => { btnKapat.ForeColor = Color.Black; };
 
-            Label lblAlt = new Label { Text = "Kişisel Bilgiler", Font = new Font("Segoe UI", 12, FontStyle.Bold), Location = new Point(40, 210), AutoSize = true };
-            pnlMerkezKutu.Controls.Add(lblAlt);
+            btnKapat.Click += (s, e) => this.Close();
+            this.Controls.Add(btnKapat);
+            btnKapat.BringToFront();
+            // -----------------------------------------------------------------------
 
-            // --- FORM ELEMANLARI ---
-            int startY = 250;
-            txtAd = InputEkle(pnlMerkezKutu, "Ad*", 40, startY, 440);
-            txtSoyad = InputEkle(pnlMerkezKutu, "Soyad*", 520, startY, 440);
+            // Profil Başlığı
+            Label lblUser = new Label { Text = "👤 " + FrmAnaSayfa.AktifKullaniciAd, AutoSize = false, Size = new Size(280, 60), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 12, FontStyle.Bold), ForeColor = clrMor, Top = 50 };
+            pnlSolMenu.Controls.Add(lblUser);
 
-            // Ülke ve Şehir
-            cmbUlke = ComboEkle(pnlMerkezKutu, "Ülke", 40, startY + 80, 440);
-            var siraliUlkeler = ulkeSehirData.Keys.OrderBy(u => u).ToList();
-            cmbUlke.Items.AddRange(siraliUlkeler.ToArray());
+            // Menü Butonlarını Oluştur
+            int y = 140;
+            y = MenuButonEkle("Bilgilerim", "👤", y, Sayfa_Bilgilerim);
+            y = MenuButonEkle("Biletlerim", "🎫", y, Sayfa_Biletlerim);
+            // Kredilerim kaldırıldı
+            y = MenuButonEkle("Güvenlik", "🛡️", y, Sayfa_Guvenlik);
+            y = MenuButonEkle("Ayarlar", "⚙️", y, Sayfa_Ayarlar);
+            y = MenuButonEkle("Hakkında", "ℹ️", y, Sayfa_Hakkinda);
+            y = MenuButonEkle("Bize Ulaşın", "📱", y, Sayfa_Iletisim);
 
-            cmbSehir = ComboEkle(pnlMerkezKutu, "Şehir", 520, startY + 80, 440);
+            // Çıkış Butonu
+            Button btnCikis = new Button { Text = "🚪  Çıkış Yap", Size = new Size(240, 45), Location = new Point(20, Screen.PrimaryScreen.Bounds.Height - 100), FlatStyle = FlatStyle.Flat, ForeColor = Color.Red, Font = new Font("Segoe UI", 10, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            btnCikis.FlatAppearance.BorderSize = 0;
+            btnCikis.Padding = new Padding(40, 0, 0, 0); // Yazıyı sağa kaydırdık
+            btnCikis.Click += (s, e) => {
+                FrmAnaSayfa.AktifKullaniciID = 0;
+                FrmAnaSayfa.IsAdmin = false;
+                FrmAnaSayfa ana = (FrmAnaSayfa)Application.OpenForms["FrmAnaSayfa"];
+                if (ana != null) { ana.ButonlariGuncelle(); ana.CikisYapildi(); }
+                this.Close();
+            };
+            pnlSolMenu.Controls.Add(btnCikis);
 
-            // --- KİMLİK NO ---
+            // --- 2. SAĞ İÇERİK PANELİ ---
+            pnlSagIcerik = new Panel { Dock = DockStyle.Fill, BackColor = clrZemin, Padding = new Padding(20) };
+            this.Controls.Add(pnlSagIcerik);
+        }
+
+        // --- MENÜ BUTONU OLUŞTURUCU ---
+        private int MenuButonEkle(string baslik, string ikon, int y, Action tiklamaOlayi)
+        {
+            Button btn = new Button
+            {
+                Text = "      " + ikon + "    " + baslik,
+                Size = new Size(260, 50),
+                Location = new Point(10, y),
+                FlatStyle = FlatStyle.Flat,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI", 10, FontStyle.Regular),
+                ForeColor = Color.DimGray,
+                BackColor = Color.White,
+                Cursor = Cursors.Hand,
+                // --- DEĞİŞİKLİK: Yazı sağa kaydırıldı (45 birim) ---
+                Padding = new Padding(45, 0, 0, 0)
+            };
+            btn.FlatAppearance.BorderSize = 0;
+
+            btn.Click += (s, e) =>
+            {
+                if (aktifButon != null) { aktifButon.BackColor = Color.White; aktifButon.ForeColor = Color.DimGray; aktifButon.Font = new Font("Segoe UI", 10, FontStyle.Regular); }
+                aktifButon = btn;
+                aktifButon.BackColor = clrAktifMenu;
+                aktifButon.ForeColor = clrMor;
+                aktifButon.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+
+                pnlSagIcerik.Controls.Clear();
+                tiklamaOlayi.Invoke();
+            };
+
+            pnlSolMenu.Controls.Add(btn);
+            return y + 55;
+        }
+
+        // --- EKRAN BOYUTU DEĞİŞİNCE ORTALAMA YAP ---
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (pnlSagIcerik != null && aktifIcerikPaneli != null)
+            {
+                // Paneli tam ortaya al
+                aktifIcerikPaneli.Location = new Point(
+                    (pnlSagIcerik.Width - aktifIcerikPaneli.Width) / 2,
+                    80
+                );
+            }
+        }
+
+        // ====================================================================================
+        // --- 1. SAYFA: BİLGİLERİM (Profil Fotoğrafı Kaldırıldı) ---
+        // ====================================================================================
+        private void Sayfa_Bilgilerim()
+        {
+            BaslikEkle("Kişisel Bilgilerim");
+
+            Panel pnlKutu = new Panel { Size = new Size(1000, 600), BackColor = Color.White };
+            pnlKutu.Location = new Point((pnlSagIcerik.Width - pnlKutu.Width) / 2, 80);
+            pnlSagIcerik.Controls.Add(pnlKutu);
+            aktifIcerikPaneli = pnlKutu;
+
+            // --- RESİM KODLARI TAMAMEN KALDIRILDI ---
+
+            int startY = 60; // Resim olmadığı için yukarı çektik
+            txtAd = InputEkle(pnlKutu, "Ad*", 40, startY, 440);
+            txtSoyad = InputEkle(pnlKutu, "Soyad*", 520, startY, 440);
+
+            cmbUlke = ComboEkle(pnlKutu, "Ülke", 40, startY + 80, 440);
+            cmbUlke.Items.AddRange(ulkeSehirData.Keys.ToArray());
+            cmbUlke.SelectedIndexChanged += (s, e) => { cmbSehir.Items.Clear(); if (ulkeSehirData.ContainsKey(cmbUlke.Text)) cmbSehir.Items.AddRange(ulkeSehirData[cmbUlke.Text].ToArray()); };
+
+            cmbSehir = ComboEkle(pnlKutu, "Şehir", 520, startY + 80, 440);
+
             lblKimlikBaslik = new Label { Text = "T.C. Kimlik No", Location = new Point(40, startY + 160), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) };
-            pnlMerkezKutu.Controls.Add(lblKimlikBaslik);
+            pnlKutu.Controls.Add(lblKimlikBaslik);
             txtKimlik = new TextBox { Location = new Point(40, startY + 185), Size = new Size(440, 35), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 12), MaxLength = 11 };
-            pnlMerkezKutu.Controls.Add(txtKimlik);
+            pnlKutu.Controls.Add(txtKimlik);
 
-            // Cinsiyet
-            cmbCinsiyet = ComboEkle(pnlMerkezKutu, "Cinsiyet", 520, startY + 160, 440);
+            cmbCinsiyet = ComboEkle(pnlKutu, "Cinsiyet", 520, startY + 160, 440);
             cmbCinsiyet.Items.AddRange(new string[] { "Erkek", "Kadın", "Belirtmek İstemiyorum" });
 
-            // Doğum Tarihi
-            Label lblDogum = new Label { Text = "Doğum Tarihi (gg.aa.yyyy)", Location = new Point(40, startY + 240), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) };
+            pnlKutu.Controls.Add(new Label { Text = "Doğum Tarihi (gg.aa.yyyy)", Location = new Point(40, startY + 240), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) });
             dtpDogum = new DateTimePicker { Location = new Point(40, startY + 265), Size = new Size(440, 35), Format = DateTimePickerFormat.Short, Font = new Font("Segoe UI", 11) };
-            pnlMerkezKutu.Controls.AddRange(new Control[] { lblDogum, dtpDogum });
+            pnlKutu.Controls.Add(dtpDogum);
 
-            // İletişim Bilgileri
-            Label lblIletisimBaslik = new Label { Text = "İletişim Bilgileri", Font = new Font("Segoe UI", 12, FontStyle.Bold), Location = new Point(40, startY + 320), AutoSize = true };
-            pnlMerkezKutu.Controls.Add(lblIletisimBaslik);
+            txtEmail = AltInputEkle(pnlKutu, "📧 E-Posta", 40, startY + 320, 440);
+            txtTelefon = AltInputEkle(pnlKutu, "📞 Telefon", 520, startY + 320, 440);
 
-            txtEmail = AltInputEkle(pnlMerkezKutu, "📧 E-Posta", 40, startY + 360, 440);
-
-            // --- TELEFON KUTUSU (GÜNCELLENDİ) ---
-            txtTelefon = AltInputEkle(pnlMerkezKutu, "📞 Telefon (Başında 0 olmadan)", 520, startY + 360, 440);
-            txtTelefon.MaxLength = 10; // Sınır 10 hane
-            // Sadece rakam girişi için KeyPress olayı
-            txtTelefon.KeyPress += (s, e) => {
-                if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar))
-                {
-                    e.Handled = true; // Rakam değilse engelle
-                }
-            };
-
-            // Butonlar
-            btnKaydet = new Button { Text = "Kaydet", Size = new Size(180, 45), Location = new Point(780, startY + 460), BackColor = clrMor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnKaydet = new Button { Text = "Değişiklikleri Kaydet", Size = new Size(200, 45), Location = new Point(400, startY + 420), BackColor = clrMor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
             btnKaydet.Click += (s, e) => BilgileriGuncelle();
+            pnlKutu.Controls.Add(btnKaydet);
 
-            Button btnKapat = new Button { Text = "Kapat", Size = new Size(180, 45), Location = new Point(580, startY + 460), BackColor = Color.White, ForeColor = clrMor, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
-            btnKapat.FlatAppearance.BorderColor = clrMor;
-            btnKapat.Click += (s, e) => this.Close();
+            BilgileriYukle();
+        }
 
-            pnlMerkezKutu.Controls.AddRange(new Control[] { btnKaydet, btnKapat });
+        // ====================================================================================
+        // --- 2. SAYFA: BİLETLERİM ---
+        // ====================================================================================
+        private void Sayfa_Biletlerim()
+        {
+            BaslikEkle("Satın Aldığım Biletler");
 
-            // --- OLAYLAR ---
-            cmbUlke.SelectedIndexChanged += (s, e) => {
-                cmbSehir.Items.Clear();
-                if (ulkeSehirData.ContainsKey(cmbUlke.Text))
+            FrmBiletlerim frm = new FrmBiletlerim();
+            frm.TopLevel = false;
+            frm.FormBorderStyle = FormBorderStyle.None;
+            frm.Dock = DockStyle.Fill;
+
+            Panel pnlTasiyici = new Panel { Size = new Size(pnlSagIcerik.Width - 100, pnlSagIcerik.Height - 100) };
+            pnlTasiyici.Location = new Point((pnlSagIcerik.Width - pnlTasiyici.Width) / 2, 80);
+
+            pnlTasiyici.Controls.Add(frm);
+            pnlSagIcerik.Controls.Add(pnlTasiyici);
+            aktifIcerikPaneli = pnlTasiyici;
+
+            frm.Show();
+        }
+
+        // ====================================================================================
+        // --- 3. SAYFA: GÜVENLİK ---
+        // ====================================================================================
+        private void Sayfa_Guvenlik()
+        {
+            BaslikEkle("Güvenlik ve Şifre");
+
+            Panel pnlKutu = new Panel { Size = new Size(600, 450), BackColor = Color.White };
+            pnlKutu.Location = new Point((pnlSagIcerik.Width - pnlKutu.Width) / 2, 100);
+            pnlKutu.Paint += (s, e) => ControlPaint.DrawBorder(e.Graphics, pnlKutu.ClientRectangle, Color.LightGray, ButtonBorderStyle.Solid);
+            pnlSagIcerik.Controls.Add(pnlKutu);
+            aktifIcerikPaneli = pnlKutu;
+
+            Label lblBilgi = new Label { Text = "Hesap güvenliğiniz için bilgilerinizi güncelleyin.", Location = new Point(40, 30), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 10) };
+            pnlKutu.Controls.Add(lblBilgi);
+
+            TextBox txtYeniAd = InputEkle(pnlKutu, "Yeni Kullanıcı Adı", 40, 80, 520);
+            txtYeniAd.Text = FrmAnaSayfa.AktifKullaniciAd;
+
+            TextBox txtEskiSifre = InputEkle(pnlKutu, "Mevcut Şifre", 40, 160, 520);
+            txtEskiSifre.UseSystemPasswordChar = true;
+
+            TextBox txtYeniSifre = InputEkle(pnlKutu, "Yeni Şifre", 40, 240, 520);
+            txtYeniSifre.UseSystemPasswordChar = true;
+
+            Button btnGuncelle = new Button { Text = "Güvenlik Bilgilerini Güncelle", Size = new Size(250, 45), Location = new Point(175, 340), BackColor = Color.OrangeRed, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnGuncelle.Click += (s, e) => {
+                if (string.IsNullOrEmpty(txtYeniSifre.Text)) { MessageBox.Show("Yeni şifre boş olamaz."); return; }
+                try
                 {
-                    // İller veya şehirleri sıralı ekle
-                    cmbSehir.Items.AddRange(ulkeSehirData[cmbUlke.Text].OrderBy(sehir => sehir).ToArray());
-                    if (cmbSehir.Items.Count > 0) cmbSehir.SelectedIndex = 0;
+                    using (SqlConnection con = Veritabani.BaglantiGetir())
+                    {
+                        con.Open();
+                        SqlCommand cmd = new SqlCommand("UPDATE Kullanicilar SET AdSoyad=@ad, Sifre=@sifre WHERE Id=@id", con);
+                        cmd.Parameters.AddWithValue("@ad", txtYeniAd.Text);
+                        cmd.Parameters.AddWithValue("@sifre", txtYeniSifre.Text);
+                        cmd.Parameters.AddWithValue("@id", FrmAnaSayfa.AktifKullaniciID);
+                        cmd.ExecuteNonQuery();
+                        MessageBox.Show("Güvenlik bilgileri güncellendi! Lütfen tekrar giriş yapın.");
+                        this.Close();
+                    }
                 }
-
-                // Kimlik etiketini güncelle
-                if (cmbUlke.Text == "Türkiye") { lblKimlikBaslik.Text = "T.C. Kimlik No"; txtKimlik.MaxLength = 11; }
-                else { lblKimlikBaslik.Text = "YKN / Pasaport No"; txtKimlik.MaxLength = 20; }
+                catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
             };
+            pnlKutu.Controls.Add(btnGuncelle);
+        }
+
+        // ====================================================================================
+        // --- 4. SAYFA: AYARLAR ---
+        // ====================================================================================
+        private void Sayfa_Ayarlar()
+        {
+            BaslikEkle("Uygulama Ayarları");
+            Panel pnl = new Panel { Size = new Size(600, 500), BackColor = Color.White };
+            pnl.Location = new Point((pnlSagIcerik.Width - pnl.Width) / 2, 100);
+            pnlSagIcerik.Controls.Add(pnl);
+            aktifIcerikPaneli = pnl;
+
+            int y = 30;
+            pnl.Controls.Add(new Label { Text = "Görünüm", Font = new Font("Segoe UI", 11, FontStyle.Bold), Location = new Point(30, y), AutoSize = true });
+            y += 35;
+            CheckBox chkKaranlik = new CheckBox { Text = "Karanlık Modu Aç", Location = new Point(30, y), Size = new Size(300, 30), Font = new Font("Segoe UI", 10), Cursor = Cursors.Hand };
+            chkKaranlik.CheckedChanged += (s, e) => MessageBox.Show("Karanlık mod yakında eklenecek! Gözleriniz bayram edecek. 😎");
+            pnl.Controls.Add(chkKaranlik);
+
+            y += 60;
+            pnl.Controls.Add(new Label { Text = "Bildirimler", Font = new Font("Segoe UI", 11, FontStyle.Bold), Location = new Point(30, y), AutoSize = true });
+            y += 35;
+            CheckBox chkEposta = new CheckBox { Text = "Kampanya e-postalarını al", Location = new Point(30, y), Size = new Size(300, 30), Font = new Font("Segoe UI", 10), Checked = true };
+            CheckBox chkSms = new CheckBox { Text = "SMS bildirimlerini al", Location = new Point(30, y + 30), Size = new Size(300, 30), Font = new Font("Segoe UI", 10) };
+            pnl.Controls.Add(chkEposta); pnl.Controls.Add(chkSms);
+
+            y += 90;
+            pnl.Controls.Add(new Label { Text = "Dil / Language", Font = new Font("Segoe UI", 11, FontStyle.Bold), Location = new Point(30, y), AutoSize = true });
+            y += 35;
+            ComboBox cmbDil = new ComboBox { Location = new Point(30, y), Width = 200, DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 10) };
+            cmbDil.Items.AddRange(new string[] { "Türkçe", "English", "Deutsch" });
+            cmbDil.SelectedIndex = 0;
+            pnl.Controls.Add(cmbDil);
+
+            Button btnKaydet = new Button { Text = "Ayarları Kaydet", Location = new Point(30, 400), Size = new Size(150, 40), BackColor = clrMor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+            btnKaydet.Click += (s, e) => MessageBox.Show("Ayarlarınız kaydedildi.");
+            pnl.Controls.Add(btnKaydet);
+        }
+
+        // ====================================================================================
+        // --- 5. SAYFA: İLETİŞİM & HAKKINDA ---
+        // ====================================================================================
+        private void Sayfa_Iletisim()
+        {
+            BaslikEkle("Bize Ulaşın");
+            Panel pnl = new Panel { Size = new Size(800, 400), BackColor = Color.White };
+            pnl.Location = new Point((pnlSagIcerik.Width - pnl.Width) / 2, 100);
+            pnlSagIcerik.Controls.Add(pnl);
+            aktifIcerikPaneli = pnl;
+
+            Label lbl = new Label { Text = "Sorularınız, önerileriniz veya destek için aşağıdaki kanallardan bize ulaşabilirsiniz.", Location = new Point(30, 30), AutoSize = true, Font = new Font("Segoe UI", 11) };
+            pnl.Controls.Add(lbl);
+
+            int btnY = 100;
+            ButonLinkOlustur(pnl, "📸  Instagram'da Takip Et", Color.Purple, "https://www.instagram.com/", 30, btnY);
+            ButonLinkOlustur(pnl, "🐦  X (Twitter)'da Takip Et", Color.Black, "https://twitter.com/", 300, btnY);
+            ButonLinkOlustur(pnl, "✉️  E-Posta Gönder", Color.Orange, "mailto:resulefe@gmail.com", 570, btnY);
+
+            Label lblNot = new Label { Text = "E-Posta Adresi: resulefe@gmail.com\nTelefon: +90 850 123 45 67\nAdres: Teknoloji Vadisi, No: 1, İstanbul", Location = new Point(30, 200), AutoSize = true, Font = new Font("Segoe UI", 11), ForeColor = Color.DarkSlateGray };
+            pnl.Controls.Add(lblNot);
+        }
+
+        private void Sayfa_Hakkinda()
+        {
+            BaslikEkle("Hakkımızda");
+            Panel pnl = new Panel { Size = new Size(800, 400), BackColor = Color.White };
+            pnl.Location = new Point((pnlSagIcerik.Width - pnl.Width) / 2, 100);
+            pnlSagIcerik.Controls.Add(pnl);
+            aktifIcerikPaneli = pnl;
+
+            string metin = "BİLET MATİK SİNEMA OTOMASYONU v1.0\n\n" +
+                           "Kuruluş Amacı:\n" +
+                           "Sinema ve sanat severlerin bilet alma süreçlerini en aza indirgemek, " +
+                           "kuyruk beklemeden diledikleri koltuğu seçebilmelerini sağlamak amacıyla geliştirilmiştir.\n\n" +
+                           "Vizyonumuz:\n" +
+                           "Türkiye'nin en kullanıcı dostu biletleme platformu olmak.\n\n" +
+                           "Geliştirici:\nResul Efe\n\nTüm Hakları Saklıdır © 2025";
+
+            Label lblYazi = new Label { Text = metin, Location = new Point(40, 40), Size = new Size(700, 300), Font = new Font("Segoe UI", 12), ForeColor = Color.FromArgb(64, 64, 64) };
+            pnl.Controls.Add(lblYazi);
+        }
+
+        // --- YARDIMCI METOTLAR ---
+        private void BaslikEkle(string baslik)
+        {
+            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = clrMor, Location = new Point(60, 20), AutoSize = true };
+            pnlSagIcerik.Controls.Add(lbl);
+        }
+
+        private TextBox InputEkle(Panel p, string baslik, int x, int y, int w)
+        {
+            p.Controls.Add(new Label { Text = baslik, Location = new Point(x, y), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) });
+            TextBox t = new TextBox { Location = new Point(x, y + 25), Size = new Size(w, 35), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 11) };
+            p.Controls.Add(t);
+            return t;
+        }
+
+        private ComboBox ComboEkle(Panel p, string baslik, int x, int y, int w)
+        {
+            p.Controls.Add(new Label { Text = baslik, Location = new Point(x, y), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) });
+            ComboBox c = new ComboBox { Location = new Point(x, y + 25), Size = new Size(w, 35), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 11), FlatStyle = FlatStyle.Flat };
+            p.Controls.Add(c);
+            return c;
+        }
+
+        private TextBox AltInputEkle(Panel p, string b, int x, int y, int w)
+        {
+            Panel s = new Panel { Size = new Size(w, 80), Location = new Point(x, y), BorderStyle = BorderStyle.FixedSingle, BackColor = Color.WhiteSmoke };
+            s.Controls.Add(new Label { Text = b, Location = new Point(15, 10), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) });
+            TextBox t = new TextBox { Location = new Point(15, 35), Size = new Size(w - 30, 30), BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 11, FontStyle.Bold), BackColor = Color.WhiteSmoke };
+            s.Controls.Add(t);
+            p.Controls.Add(s);
+            return t;
+        }
+
+        private void ButonLinkOlustur(Panel p, string text, Color renk, string link, int x, int y)
+        {
+            Button btn = new Button { Text = text, Location = new Point(x, y), Size = new Size(250, 60), BackColor = renk, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 11, FontStyle.Bold), Cursor = Cursors.Hand };
+            btn.Click += (s, e) => {
+                try { Process.Start(new ProcessStartInfo { FileName = link, UseShellExecute = true }); }
+                catch { MessageBox.Show("Bağlantı açılamadı."); }
+            };
+            p.Controls.Add(btn);
         }
 
         private void BilgileriYukle()
         {
+            if (FrmAnaSayfa.IsAdmin) { txtAd.Text = "Admin"; return; }
             try
             {
                 using (SqlConnection con = Veritabani.BaglantiGetir())
                 {
                     con.Open();
-                    string sorgu = "SELECT * FROM Kullanicilar WHERE Id=@id";
-                    SqlCommand cmd = new SqlCommand(sorgu, con);
+                    SqlCommand cmd = new SqlCommand("SELECT * FROM Kullanicilar WHERE Id=@id", con);
                     cmd.Parameters.AddWithValue("@id", FrmAnaSayfa.AktifKullaniciID);
                     SqlDataReader dr = cmd.ExecuteReader();
-
                     if (dr.Read())
                     {
                         string tamAd = dr["AdSoyad"].ToString();
                         int boslukIndex = tamAd.IndexOf(' ');
-                        if (boslukIndex > 0) { txtAd.Text = tamAd.Substring(0, boslukIndex); txtSoyad.Text = tamAd.Substring(boslukIndex + 1); }
-                        else { txtAd.Text = tamAd; }
+                        if (boslukIndex > 0) { txtAd.Text = tamAd.Substring(0, boslukIndex); txtSoyad.Text = tamAd.Substring(boslukIndex + 1); } else { txtAd.Text = tamAd; }
+                        txtEmail.Text = dr["Email"].ToString();
+                        txtTelefon.Text = dr["Telefon"].ToString();
+                        if (dr["KimlikNo"] != DBNull.Value) txtKimlik.Text = dr["KimlikNo"].ToString();
+                        if (dr["Ulke"] != DBNull.Value) cmbUlke.Text = dr["Ulke"].ToString();
+                        if (dr["Sehir"] != DBNull.Value) cmbSehir.Text = dr["Sehir"].ToString();
 
-                        if (dr["Email"] != DBNull.Value) txtEmail.Text = dr["Email"].ToString();
-                        if (dr["Telefon"] != DBNull.Value) txtTelefon.Text = dr["Telefon"].ToString();
-
-                        try { if (dr["Ulke"] != DBNull.Value) cmbUlke.Text = dr["Ulke"].ToString(); } catch { }
-                        try { if (dr["Sehir"] != DBNull.Value) cmbSehir.Text = dr["Sehir"].ToString(); } catch { }
-                        try { if (dr["Cinsiyet"] != DBNull.Value) cmbCinsiyet.SelectedItem = dr["Cinsiyet"].ToString(); } catch { }
-                        try { if (dr["DogumTarihi"] != DBNull.Value) dtpDogum.Value = Convert.ToDateTime(dr["DogumTarihi"]); } catch { }
-
-                        // Kimlik No - Güvenli Okuma
-                        try
+                        // --- CİNSİYET DÜZELTMESİ ---
+                        if (dr["Cinsiyet"] != DBNull.Value)
                         {
-                            int colIndex = dr.GetOrdinal("KimlikNo");
-                            if (!dr.IsDBNull(colIndex)) txtKimlik.Text = dr.GetString(colIndex);
+                            string cinsiyet = dr["Cinsiyet"].ToString().Trim();
+                            if (cmbCinsiyet.Items.Contains(cinsiyet))
+                                cmbCinsiyet.SelectedItem = cinsiyet;
+                            else
+                                cmbCinsiyet.Text = cinsiyet;
                         }
-                        catch { }
-                    }
-                    else
-                    {
-                        MessageBox.Show("Kullanıcı veritabanında bulunamadı! ID: " + FrmAnaSayfa.AktifKullaniciID);
                     }
                 }
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Veriler yüklenirken hata oluştu: " + ex.Message);
-            }
+            catch { }
         }
 
         private void BilgileriGuncelle()
         {
-            if (FrmAnaSayfa.IsAdmin) return; // Admin ise kaydetme
-
             try
             {
                 using (SqlConnection con = Veritabani.BaglantiGetir())
                 {
                     con.Open();
-                    string sorgu = @"UPDATE Kullanicilar SET 
-                                    AdSoyad=@ad, Telefon=@tel, Email=@mail, 
-                                    Cinsiyet=@cins, Ulke=@ulke, Sehir=@sehir, DogumTarihi=@dt, KimlikNo=@kimlik 
-                                    WHERE Id=@id";
-
-                    SqlCommand cmd = new SqlCommand(sorgu, con);
-                    string tamIsim = txtAd.Text.Trim() + " " + txtSoyad.Text.Trim();
-
-                    cmd.Parameters.AddWithValue("@ad", tamIsim);
-                    cmd.Parameters.AddWithValue("@tel", txtTelefon.Text.Trim());
-                    cmd.Parameters.AddWithValue("@mail", txtEmail.Text.Trim());
-                    cmd.Parameters.AddWithValue("@cins", cmbCinsiyet.Text);
+                    SqlCommand cmd = new SqlCommand("UPDATE Kullanicilar SET AdSoyad=@ad, Telefon=@tel, Email=@mail, Ulke=@ulke, Sehir=@sehir, KimlikNo=@kimlik, Cinsiyet=@cins, DogumTarihi=@dt WHERE Id=@id", con);
+                    cmd.Parameters.AddWithValue("@ad", txtAd.Text + " " + txtSoyad.Text);
+                    cmd.Parameters.AddWithValue("@tel", txtTelefon.Text);
+                    cmd.Parameters.AddWithValue("@mail", txtEmail.Text);
                     cmd.Parameters.AddWithValue("@ulke", cmbUlke.Text);
                     cmd.Parameters.AddWithValue("@sehir", cmbSehir.Text);
+                    cmd.Parameters.AddWithValue("@kimlik", txtKimlik.Text);
+                    cmd.Parameters.AddWithValue("@cins", cmbCinsiyet.Text.Trim());
                     cmd.Parameters.AddWithValue("@dt", dtpDogum.Value);
-                    cmd.Parameters.AddWithValue("@kimlik", txtKimlik.Text.Trim());
                     cmd.Parameters.AddWithValue("@id", FrmAnaSayfa.AktifKullaniciID);
-
                     cmd.ExecuteNonQuery();
-                    MessageBox.Show("Bilgiler güncellendi!", "Başarılı");
-                    FrmAnaSayfa.AktifKullaniciAd = tamIsim;
-
-                    FrmAnaSayfa anaSayfa = (FrmAnaSayfa)Application.OpenForms["FrmAnaSayfa"];
-                    if (anaSayfa != null) anaSayfa.ButonlariGuncelle();
-
-                    this.Close();
+                    MessageBox.Show("Bilgileriniz kaydedildi.");
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Kaydetme Hatası: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
         }
-
-        private void ResimSec() { OpenFileDialog o = new OpenFileDialog(); if (o.ShowDialog() == DialogResult.OK) pbProfilResmi.Image = Image.FromFile(o.FileName); }
-
-        private int SolMenuButonEkle(Panel p, string m, int y, bool a)
-        {
-            Button b = new Button { Text = "      " + m, Size = new Size(270, 50), Location = new Point(5, y), FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10, a ? FontStyle.Bold : FontStyle.Regular), ForeColor = a ? clrMor : Color.Gray, BackColor = Color.White };
-            b.FlatAppearance.BorderSize = 0;
-            p.Controls.Add(b);
-            return y + 52;
-        }
-
-        private TextBox InputEkle(Panel p, string b, int x, int y, int w) { p.Controls.Add(new Label { Text = b, Location = new Point(x, y), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) }); TextBox t = new TextBox { Location = new Point(x, y + 25), Size = new Size(w, 35), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 12) }; p.Controls.Add(t); return t; }
-        private ComboBox ComboEkle(Panel p, string b, int x, int y, int w) { p.Controls.Add(new Label { Text = b, Location = new Point(x, y), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) }); ComboBox c = new ComboBox { Location = new Point(x, y + 25), Size = new Size(w, 35), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 12), FlatStyle = FlatStyle.Flat }; p.Controls.Add(c); return c; }
-        private TextBox AltInputEkle(Panel p, string b, int x, int y, int w) { Panel s = new Panel { Size = new Size(w, 80), Location = new Point(x, y), BorderStyle = BorderStyle.FixedSingle, BackColor = Color.WhiteSmoke }; s.Controls.Add(new Label { Text = b, Location = new Point(15, 10), AutoSize = true, ForeColor = Color.Gray, Font = new Font("Segoe UI", 9) }); TextBox t = new TextBox { Location = new Point(15, 35), Size = new Size(w - 30, 30), BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 11, FontStyle.Bold), BackColor = Color.WhiteSmoke }; s.Controls.Add(t); p.Controls.Add(s); return t; }
     }
 }
