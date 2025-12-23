@@ -5,7 +5,7 @@ using System.Net;
 using System.Windows.Forms;
 using System.Data.SqlClient;
 using System.Collections.Generic;
-using System.IO; // Dosya kontrolü için eklendi
+using System.IO;
 
 namespace SinemaOtomasyonu2
 {
@@ -39,7 +39,7 @@ namespace SinemaOtomasyonu2
         public ContextMenuStrip menuHesap;
 
         Label lblTabSinema, lblTabTiyatro, lblTabCocuk, lblHomeBtn, lblSonucSayisi, lblTarihSecim;
-        ComboBox cmbSehir, cmbMekan, cmbTur;
+        ComboBox cmbSehir, cmbMekan, cmbTur, cmbSirala;
         TextBox txtAra;
 
         // --- MOUSE TAKİBİ ---
@@ -80,7 +80,6 @@ namespace SinemaOtomasyonu2
             catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
         }
 
-        // --- GÜNCELLENEN SLIDER VERİLERİ (VERİTABANINDAN) ---
         private void SliderVerileriniHazirla()
         {
             sliderFilmleri.Clear();
@@ -89,22 +88,27 @@ namespace SinemaOtomasyonu2
                 using (SqlConnection con = Veritabani.BaglantiGetir())
                 {
                     con.Open();
-                    // Rastgele 5 film getir (Resmi olanlardan)
-                    string sorgu = "SELECT TOP 5 Ad, ResimYolu FROM Filmler WHERE ResimYolu IS NOT NULL AND ResimYolu != '' ORDER BY NEWID()";
+                    // DEĞİŞİKLİK 1: Sadece Vitrin olarak işaretlenenleri ve Banner bilgisini çekiyoruz
+                    string sorgu = "SELECT Ad, ResimYolu, BannerResim FROM Filmler WHERE Vitrin = 'True' ORDER BY Id DESC";
                     SqlCommand cmd = new SqlCommand(sorgu, con);
                     SqlDataReader dr = cmd.ExecuteReader();
                     while (dr.Read())
                     {
-                        sliderFilmleri.Add(new { Ad = dr["Ad"].ToString(), Resim = dr["ResimYolu"].ToString() });
+                        // Banner bilgisini de listeye ekliyoruz
+                        sliderFilmleri.Add(new
+                        {
+                            Ad = dr["Ad"].ToString(),
+                            Resim = dr["ResimYolu"].ToString(),
+                            Banner = dr["BannerResim"].ToString() // Banner eklendi
+                        });
                     }
                 }
             }
             catch { }
 
-            // Eğer veritabanı boşsa hata vermesin diye manuel ekle (Yedek)
             if (sliderFilmleri.Count == 0)
             {
-                sliderFilmleri.Add(new { Ad = "Örnek Film", Resim = "" });
+                sliderFilmleri.Add(new { Ad = "Vizyonda Film Yok", Resim = "", Banner = "" });
             }
 
             tmrSlider = new Timer();
@@ -120,17 +124,34 @@ namespace SinemaOtomasyonu2
         {
             if (pbSliderMain != null && sliderFilmleri.Count > 0)
             {
-                string resimYolu = sliderFilmleri[sliderIndex].Resim;
+                // DEĞİŞİKLİK 2: Banner ve Resim kontrolü
+                string normalResim = sliderFilmleri[sliderIndex].Resim;
+                string bannerResim = sliderFilmleri[sliderIndex].Banner;
                 string ad = sliderFilmleri[sliderIndex].Ad;
+
+                // Eğer banner varsa onu kullan, yoksa normal afişi kullan
+                string gosterilecekResim = !string.IsNullOrEmpty(bannerResim) ? bannerResim : normalResim;
 
                 try
                 {
-                    if (File.Exists(resimYolu))
-                        pbSliderMain.Image = Image.FromFile(resimYolu);
-                    else if (resimYolu.StartsWith("http"))
-                        pbSliderMain.LoadAsync(resimYolu);
+                    if (File.Exists(gosterilecekResim))
+                        pbSliderMain.Image = Image.FromFile(gosterilecekResim);
+                    else if (gosterilecekResim.StartsWith("http"))
+                        pbSliderMain.LoadAsync(gosterilecekResim);
                     else
                         pbSliderMain.BackColor = Color.Black;
+
+                    // DEĞİŞİKLİK 3: Resim bozulmasın diye ayar
+                    if (!string.IsNullOrEmpty(bannerResim))
+                    {
+                        // Banner ise yay
+                        pbSliderMain.SizeMode = PictureBoxSizeMode.StretchImage;
+                    }
+                    else
+                    {
+                        // Dikey afiş ise orantılı sığdır (Bozulmaz)
+                        pbSliderMain.SizeMode = PictureBoxSizeMode.Zoom;
+                    }
                 }
                 catch { }
 
@@ -167,8 +188,6 @@ namespace SinemaOtomasyonu2
 
         private void VerileriHazirla()
         {
-            // Şehir listesi tasarımda kalabilir, veritabanından çekmek istersen burayı güncelleriz.
-            // Şimdilik tasarım bozulmasın diye manuel listeyi tutuyorum ama sorgular DB'den çalışacak.
             string[] iller = {
                 "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Ankara", "Antalya", "Ardahan", "Artvin", "Aydın",
                 "Balıkesir", "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa",
@@ -234,7 +253,9 @@ namespace SinemaOtomasyonu2
             btnHesabim.Paint += (s, e) => { btnHesabim.Region = new Region(RoundedRect(btnHesabim.ClientRectangle, 20)); };
             btnHesabim.Click += (s, e) => { menuHesap.Show(btnHesabim, new Point(0, btnHesabim.Height)); };
 
-            cmbDil = new ComboBox { Items = { "TR", "EN" }, SelectedIndex = 0, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9, FontStyle.Bold), Size = new Size(50, 30), BackColor = Color.White, Location = new Point(btnGiris.Location.X - 60, 28), Anchor = AnchorStyles.Right };
+            // --- 3. DİL SEÇENEKLERİ ---
+            cmbDil = new ComboBox { Items = { "TR", "EN", "AZ", "RUS", "AR" }, SelectedIndex = 0, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9, FontStyle.Bold), Size = new Size(60, 30), BackColor = Color.White, Location = new Point(btnGiris.Location.X - 70, 28), Anchor = AnchorStyles.Right };
+            cmbDil.SelectedIndexChanged += DilDegistir;
 
             btnAdminPanel = new Button { Text = "ADMİN PANEL", Size = new Size(120, 30), Location = new Point(cmbDil.Left - 130, 28), Anchor = AnchorStyles.Right, BackColor = Color.Red, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9, FontStyle.Bold), Visible = false };
             btnAdminPanel.Click += (s, e) => { new FrmAdmin().ShowDialog(); ButonlariGuncelle(); FilmleriGetir(); };
@@ -275,6 +296,7 @@ namespace SinemaOtomasyonu2
             lblHomeBtn.Click += (s, e) => {
                 seciliKategori = ""; seciliTarih = "";
                 cmbSehir.SelectedIndex = 0; cmbMekan.SelectedIndex = 0; cmbMekan.Enabled = false;
+                cmbSirala.SelectedIndex = 0;
                 lblTabSinema.ForeColor = clrGriYazi; lblTabTiyatro.ForeColor = clrGriYazi; lblTabCocuk.ForeColor = clrGriYazi;
                 pnlAktifCizgi.Visible = false;
                 ModuDegistir(true);
@@ -305,7 +327,13 @@ namespace SinemaOtomasyonu2
 
             cmbTur = FiltreOgesiEkle("Tür", fX + gap * 3);
             cmbTur.Items.AddRange(new string[] { "Aksiyon", "Dram", "Komedi", "Korku", "Animasyon", "Bilim Kurgu" });
-            pnlFiltreler.Controls.Add(new Button { Text = "Detaylı Filtrele ⋮", AutoSize = true, Location = new Point(this.Width - 200, 20), Anchor = AnchorStyles.Right, FlatStyle = FlatStyle.Flat });
+
+            // --- 5. SIRALA (Detaylı Filtre Yerine) ---
+            cmbSirala = new ComboBox { Text = "Sırala", Location = new Point(this.Width - 200, 25), Size = new Size(150, 30), Anchor = AnchorStyles.Right, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbSirala.Items.AddRange(new string[] { "Varsayılan", "A-Z (Alfabetik)", "Z-A (Ters)", "IMDb Puanı (Yüksekten Düşüğe)" });
+            cmbSirala.SelectedIndex = 0;
+            cmbSirala.SelectedIndexChanged += (s, e) => FilmleriGetir();
+            pnlFiltreler.Controls.Add(cmbSirala);
 
             cmbSehir.SelectedIndexChanged += (s, e) => {
                 cmbMekan.Items.Clear(); cmbMekan.Items.Add("Mekân");
@@ -338,6 +366,38 @@ namespace SinemaOtomasyonu2
             pnlFiltreler.Resize += (s, e) => { pnlTakvimKutusu.Location = new Point(lblTarihSecim.PointToScreen(Point.Empty).X - this.Location.X - 8, pnlHeader.Height + pnlKategoriler.Height + pnlFiltreler.Height); };
         }
 
+        // --- 3. DİL DEĞİŞTİRME MEKANİZMASI ---
+        private void DilDegistir(object sender, EventArgs e)
+        {
+            string secilenDil = cmbDil.SelectedItem.ToString();
+
+            if (secilenDil == "TR")
+            {
+                lblTabSinema.Text = "🎬 Sinema"; lblTabTiyatro.Text = "🎭 Tiyatro"; lblTabCocuk.Text = "👼 Çocuk";
+                btnGiris.Text = "👤  Giriş Yap"; lblHomeBtn.Text = "🏠 Vizyonda"; cmbSirala.Items[0] = "Varsayılan";
+            }
+            else if (secilenDil == "EN")
+            {
+                lblTabSinema.Text = "🎬 Cinema"; lblTabTiyatro.Text = "🎭 Theater"; lblTabCocuk.Text = "👼 Kids";
+                btnGiris.Text = "👤  Login"; lblHomeBtn.Text = "🏠 In Theaters"; cmbSirala.Items[0] = "Default";
+            }
+            else if (secilenDil == "AZ")
+            {
+                lblTabSinema.Text = "🎬 Kino"; lblTabTiyatro.Text = "🎭 Teatr"; lblTabCocuk.Text = "👼 Uşaq";
+                btnGiris.Text = "👤  Daxil Ol"; lblHomeBtn.Text = "🏠 Vizyonda"; cmbSirala.Items[0] = "Standart";
+            }
+            else if (secilenDil == "RUS")
+            {
+                lblTabSinema.Text = "🎬 Кино"; lblTabTiyatro.Text = "🎭 Театр"; lblTabCocuk.Text = "👼 Дети";
+                btnGiris.Text = "👤  Вход"; lblHomeBtn.Text = "🏠 В прокате"; cmbSirala.Items[0] = "По умолчанию";
+            }
+            else if (secilenDil == "AR")
+            {
+                lblTabSinema.Text = "🎬 سينما"; lblTabTiyatro.Text = "🎭 مسرح"; lblTabCocuk.Text = "👼 أطفال";
+                btnGiris.Text = "👤  دخول"; lblHomeBtn.Text = "🏠 في السينما"; cmbSirala.Items[0] = "إفتراضي";
+            }
+        }
+
         private Label TabButonEkle(string ad, string ikon, int x)
         {
             Label l = new Label { Text = ikon + " " + ad, Font = new Font("Segoe UI", 11, FontStyle.Regular), ForeColor = clrGriYazi, Location = new Point(x, 20), AutoSize = true, Cursor = Cursors.Hand };
@@ -350,7 +410,6 @@ namespace SinemaOtomasyonu2
             return l;
         }
 
-        // --- GÜNCELLENEN METOT: Veritabanı JOIN işlemleriyle çalışır ---
         private void FilmleriGetir()
         {
             if (pnlVizyonVitrin.Visible) return;
@@ -361,23 +420,24 @@ namespace SinemaOtomasyonu2
             {
                 using (SqlConnection b = Veritabani.BaglantiGetir())
                 {
-                    // ÖNEMLİ DEĞİŞİKLİK: Filmler ve Seanslar JOIN edildi
-                    string sorgu = @"SELECT DISTINCT F.Id, F.Ad, F.ResimYolu, F.Puan 
-                                    FROM Filmler F
-                                    LEFT JOIN Seanslar S ON F.Id = S.FilmId 
-                                    WHERE 1=1 ";
+                    string topClause = "";
+                    if (seciliKategori == "Tiyatro" || seciliKategori == "Çocuk") topClause = "TOP 30 ";
+
+                    string sorgu = $@"SELECT DISTINCT {topClause} F.Id, F.Ad, F.ResimYolu, F.Puan 
+                                      FROM Filmler F
+                                      LEFT JOIN Seanslar S ON F.Id = S.FilmId 
+                                      WHERE 1=1 ";
 
                     if (!string.IsNullOrEmpty(seciliKategori)) sorgu += " AND F.Kategori = @kat";
-
-                    // Şehir filtresi Seanslar tablosuna bakmalı
                     if (cmbSehir.SelectedIndex > 0) sorgu += " AND S.Sehir = @sehir";
-
                     if (cmbMekan.SelectedIndex > 0 && cmbMekan.Text != "Mekân") sorgu += " AND S.Mekan LIKE @mekan";
                     if (cmbTur.SelectedIndex > 0 && cmbTur.Text != "Tür") sorgu += " AND F.Tur = @tur";
                     if (!string.IsNullOrEmpty(seciliTarih)) sorgu += " AND S.Tarih = @tarih";
+                    if (!string.IsNullOrEmpty(txtAra.Text) && txtAra.Text != varsayilanArama) sorgu += " AND F.Ad LIKE @ara";
 
-                    if (!string.IsNullOrEmpty(txtAra.Text) && txtAra.Text != varsayilanArama)
-                        sorgu += " AND F.Ad LIKE @ara";
+                    if (cmbSirala.SelectedIndex == 1) sorgu += " ORDER BY F.Ad ASC";
+                    else if (cmbSirala.SelectedIndex == 2) sorgu += " ORDER BY F.Ad DESC";
+                    else if (cmbSirala.SelectedIndex == 3) sorgu += " ORDER BY F.Puan DESC";
 
                     SqlCommand k = new SqlCommand(sorgu, b);
                     if (!string.IsNullOrEmpty(seciliKategori)) k.Parameters.AddWithValue("@kat", seciliKategori);
@@ -399,82 +459,39 @@ namespace SinemaOtomasyonu2
                         string resimYolu = r["ResimYolu"].ToString();
                         string filmAdi = r["Ad"].ToString();
 
-                        try
-                        {
-                            if (File.Exists(resimYolu))
-                                pb.Image = Image.FromFile(resimYolu);
-                            else
-                                pb.ImageLocation = resimYolu;
-                        }
+                        try { if (File.Exists(resimYolu)) pb.Image = Image.FromFile(resimYolu); else pb.ImageLocation = resimYolu; }
                         catch { pb.BackColor = Color.LightGray; }
 
                         string puan = "-";
                         try { if (r["Puan"] != DBNull.Value) puan = r["Puan"].ToString(); } catch { }
                         if (string.IsNullOrWhiteSpace(puan)) puan = "-";
-
                         pb.Tag = puan;
 
                         if (IsAdmin)
                         {
-                            Button btnResimEkle = new Button { Text = "+", Size = new Size(30, 30), BackColor = Color.Red, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Arial", 12, FontStyle.Bold), Cursor = Cursors.Hand };
-                            btnResimEkle.Location = new Point(0, 250);
+                            Button btnResimEkle = new Button { Text = "+", Size = new Size(30, 30), BackColor = Color.Red, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Arial", 12, FontStyle.Bold), Cursor = Cursors.Hand, Location = new Point(0, 250) };
                             btnResimEkle.FlatAppearance.BorderSize = 0;
                             btnResimEkle.Click += (s, e) => {
-                                OpenFileDialog ofd = new OpenFileDialog();
-                                ofd.Filter = "Resimler|*.jpg;*.png;*.jpeg";
-                                if (ofd.ShowDialog() == DialogResult.OK)
-                                {
-                                    try
-                                    {
-                                        using (SqlConnection con2 = Veritabani.BaglantiGetir())
-                                        {
-                                            con2.Open();
-                                            SqlCommand cmdUpd = new SqlCommand("UPDATE Filmler SET ResimYolu=@yol WHERE Ad=@ad", con2);
-                                            cmdUpd.Parameters.AddWithValue("@yol", ofd.FileName);
-                                            cmdUpd.Parameters.AddWithValue("@ad", filmAdi);
-                                            cmdUpd.ExecuteNonQuery();
-                                            MessageBox.Show("Afiş güncellendi!");
-                                            FilmleriGetir();
-                                        }
-                                    }
-                                    catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
-                                }
+                                OpenFileDialog ofd = new OpenFileDialog(); ofd.Filter = "Resimler|*.jpg;*.png;*.jpeg";
+                                if (ofd.ShowDialog() == DialogResult.OK) { try { using (SqlConnection con2 = Veritabani.BaglantiGetir()) { con2.Open(); SqlCommand cmdUpd = new SqlCommand("UPDATE Filmler SET ResimYolu=@yol WHERE Ad=@ad", con2); cmdUpd.Parameters.AddWithValue("@yol", ofd.FileName); cmdUpd.Parameters.AddWithValue("@ad", filmAdi); cmdUpd.ExecuteNonQuery(); MessageBox.Show("Afiş güncellendi!"); FilmleriGetir(); } } catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); } }
                             };
                             pb.Controls.Add(btnResimEkle);
                         }
 
                         pb.MouseEnter += (s, e) => { aktifPb = (PictureBox)s; pb.Invalidate(); };
                         pb.MouseLeave += (s, e) => { aktifPb = null; pb.Invalidate(); };
-
-                        pb.Paint += (s, e) => {
-                            if (aktifPb == pb)
-                            {
-                                using (SolidBrush firca = new SolidBrush(Color.FromArgb(220, 40, 40, 40)))
-                                {
-                                    e.Graphics.FillRectangle(firca, pb.ClientRectangle);
-                                }
-                                string baslik = "IMDb"; string skor = pb.Tag.ToString();
-                                Font baslikFont = new Font("Segoe UI", 14, FontStyle.Bold); Font skorFont = new Font("Segoe UI", 24, FontStyle.Bold);
-                                SizeF baslikBoyut = e.Graphics.MeasureString(baslik, baslikFont); SizeF skorBoyut = e.Graphics.MeasureString(skor, skorFont);
-                                float toplamYukseklik = baslikBoyut.Height + skorBoyut.Height; float baslangicY = (pb.Height - toplamYukseklik) / 2;
-                                using (Brush yaziFircasi = new SolidBrush(Color.Gold))
-                                {
-                                    e.Graphics.DrawString(baslik, baslikFont, yaziFircasi, (pb.Width - baslikBoyut.Width) / 2, baslangicY);
-                                    e.Graphics.DrawString(skor, skorFont, yaziFircasi, (pb.Width - skorBoyut.Width) / 2, baslangicY + baslikBoyut.Height);
-                                }
-                            }
-                        };
-
+                        pb.Paint += (s, e) => { if (aktifPb == pb) { using (SolidBrush firca = new SolidBrush(Color.FromArgb(220, 40, 40, 40))) { e.Graphics.FillRectangle(firca, pb.ClientRectangle); } string baslik = "IMDb"; string skor = pb.Tag.ToString(); Font baslikFont = new Font("Segoe UI", 14, FontStyle.Bold); Font skorFont = new Font("Segoe UI", 24, FontStyle.Bold); SizeF baslikBoyut = e.Graphics.MeasureString(baslik, baslikFont); SizeF skorBoyut = e.Graphics.MeasureString(skor, skorFont); float toplamYukseklik = baslikBoyut.Height + skorBoyut.Height; float baslangicY = (pb.Height - toplamYukseklik) / 2; using (Brush yaziFircasi = new SolidBrush(Color.Gold)) { e.Graphics.DrawString(baslik, baslikFont, yaziFircasi, (pb.Width - baslikBoyut.Width) / 2, baslangicY); e.Graphics.DrawString(skor, skorFont, yaziFircasi, (pb.Width - skorBoyut.Width) / 2, baslangicY + baslikBoyut.Height); } } };
                         pb.Click += (s, e) => new FrmDetay(filmAdi).ShowDialog();
 
                         Label lblFilmBaslik = new Label { Text = filmAdi, Font = new Font("Segoe UI", 11, FontStyle.Bold), Dock = DockStyle.Bottom, Height = 40, TextAlign = ContentAlignment.MiddleCenter };
-
-                        pnlFilmKarti.Controls.Add(pb);
-                        pnlFilmKarti.Controls.Add(lblFilmBaslik);
+                        pnlFilmKarti.Controls.Add(pb); pnlFilmKarti.Controls.Add(lblFilmBaslik);
                         pnlFilmKarti.Paint += (s, e) => ControlPaint.DrawBorder(e.Graphics, pnlFilmKarti.ClientRectangle, clrCizgi, ButtonBorderStyle.Solid);
                         pnlFilmListesi.Controls.Add(pnlFilmKarti);
                     }
                     lblSonucSayisi.Text = count + " film listeleniyor";
+
+                    Label lblFooter = new Label { Text = "Tüm Hakları Saklıdır © 2025 Bilet Matik - Resul Efe", AutoSize = false, Width = pnlFilmListesi.Width - 100, Height = 50, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gray, Font = new Font("Segoe UI", 10), Margin = new Padding(0, 20, 0, 20) };
+                    pnlFilmListesi.Controls.Add(lblFooter);
                 }
             }
             catch (Exception ex) { lblSonucSayisi.Text = "Veri Hatası: " + ex.Message; }
@@ -521,20 +538,26 @@ namespace SinemaOtomasyonu2
             ToolStripMenuItem itemBilgi = new ToolStripMenuItem("Bilgilerim");
             itemBilgi.Click += (s, e) => { new FrmHesabim().ShowDialog(); ButonlariGuncelle(); };
 
-            // --- GÜNCELLEME: Biletlerim Butonu ---
             ToolStripMenuItem itemBiletlerim = new ToolStripMenuItem("Biletlerim");
-            // Güvenli açılış için Try-Catch eklendi
-            itemBiletlerim.Click += (s, e) => {
-                try { new FrmBiletlerim().ShowDialog(); }
-                catch (Exception ex) { MessageBox.Show("Biletlerim sayfası açılırken hata oluştu: " + ex.Message); }
-            };
-            // -------------------------------------
+            itemBiletlerim.Click += (s, e) => { new FrmHesabim().ShowDialog(); };
+
+            ToolStripMenuItem itemGuvenlik = new ToolStripMenuItem("Güvenlik");
+            itemGuvenlik.Click += (s, e) => { new FrmHesabim().ShowDialog(); };
+
+            ToolStripMenuItem itemAyarlar = new ToolStripMenuItem("Ayarlar");
+            itemAyarlar.Click += (s, e) => { new FrmHesabim().ShowDialog(); };
+
+            ToolStripMenuItem itemHakkinda = new ToolStripMenuItem("Hakkında");
+            itemHakkinda.Click += (s, e) => { new FrmHesabim().ShowDialog(); };
+
+            ToolStripMenuItem itemIletisim = new ToolStripMenuItem("Bize Ulaşın");
+            itemIletisim.Click += (s, e) => { new FrmHesabim().ShowDialog(); };
 
             ToolStripMenuItem itemCikis = new ToolStripMenuItem("Çıkış Yap");
             itemCikis.ForeColor = Color.Red;
             itemCikis.Click += (s, e) => { CikisYapildi(); };
 
-            menuHesap.Items.AddRange(new ToolStripItem[] { itemBilgi, itemBiletlerim, new ToolStripMenuItem("Kredilerim"), new ToolStripSeparator(), new ToolStripMenuItem("Ayarlar"), new ToolStripMenuItem("Bize Ulaşın"), new ToolStripSeparator(), itemCikis });
+            menuHesap.Items.AddRange(new ToolStripItem[] { itemBilgi, itemBiletlerim, itemGuvenlik, new ToolStripSeparator(), itemAyarlar, itemHakkinda, itemIletisim, new ToolStripSeparator(), itemCikis });
         }
 
         public void ButonlariGuncelle()
@@ -569,18 +592,38 @@ namespace SinemaOtomasyonu2
         private void SeparatorEkle(int x, Panel parent) { Panel p = new Panel { Width = 1, Height = 30, BackColor = Color.LightGray, Location = new Point(x, 20) }; parent.Controls.Add(p); }
         private void TabSec(Label l) { lblTabSinema.ForeColor = lblTabTiyatro.ForeColor = lblTabCocuk.ForeColor = clrGriYazi; l.ForeColor = clrMor; pnlAktifCizgi.Visible = true; pnlAktifCizgi.Width = l.Width; pnlAktifCizgi.Left = l.Left; }
         private ComboBox FiltreOgesiEkle(string baslik, int x) { ComboBox cmb = new ComboBox { Text = baslik, Location = new Point(x, 25), Size = new Size(150, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold), DropDownStyle = ComboBoxStyle.DropDownList }; cmb.Items.Add(baslik); cmb.SelectedIndex = 0; pnlFiltreler.Controls.Add(cmb); return cmb; }
-        private void TakvimIzgarasiniOlustur(DateTime ay) { pnlTakvimKutusu.Controls.Clear(); Panel pnlTop = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = clrMor }; Button btnPrev = new Button { Text = "<", Dock = DockStyle.Left, Width = 40, FlatStyle = FlatStyle.Flat, ForeColor = Color.White }; btnPrev.Click += (s, e) => { gosterilenAy = gosterilenAy.AddMonths(-1); TakvimIzgarasiniOlustur(gosterilenAy); }; Button btnNext = new Button { Text = ">", Dock = DockStyle.Right, Width = 40, FlatStyle = FlatStyle.Flat, ForeColor = Color.White }; btnNext.Click += (s, e) => { gosterilenAy = gosterilenAy.AddMonths(1); TakvimIzgarasiniOlustur(gosterilenAy); }; Label lblAy = new Label { Text = ay.ToString("MMMM yyyy"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold) }; pnlTop.Controls.AddRange(new Control[] { lblAy, btnPrev, btnNext }); pnlTakvimKutusu.Controls.Add(pnlTop); FlowLayoutPanel grid = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10) }; int gunSayisi = DateTime.DaysInMonth(ay.Year, ay.Month); int bosluk = ((int)new DateTime(ay.Year, ay.Month, 1).DayOfWeek == 0) ? 6 : (int)new DateTime(ay.Year, ay.Month, 1).DayOfWeek - 1; for (int i = 0; i < bosluk; i++) grid.Controls.Add(new Label { Width = 38, Height = 30 }); for (int i = 1; i <= gunSayisi; i++) { Button btn = new Button { Text = i.ToString(), Width = 38, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Color.White }; DateTime d = new DateTime(ay.Year, ay.Month, i); if (d < DateTime.Today) { btn.Enabled = false; btn.BackColor = Color.WhiteSmoke; } btn.Click += (s, e) => { seciliTarih = d.ToString("dd.MM.yyyy"); lblTarihSecim.Text = seciliTarih; pnlTakvimKutusu.Visible = false; FilmleriGetir(); }; grid.Controls.Add(btn); } pnlTakvimKutusu.Controls.Add(grid); }
 
-        // --- GÜNCELLENMİŞ VİTRİN: GENİŞ SLIDER + 3'LÜ IZGARA (DB'DEN) ---
+        private void TakvimIzgarasiniOlustur(DateTime ay)
+        {
+            pnlTakvimKutusu.Controls.Clear(); Panel pnlTop = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = clrMor }; Button btnPrev = new Button { Text = "<", Dock = DockStyle.Left, Width = 40, FlatStyle = FlatStyle.Flat, ForeColor = Color.White }; btnPrev.Click += (s, e) => { gosterilenAy = gosterilenAy.AddMonths(-1); TakvimIzgarasiniOlustur(gosterilenAy); }; Button btnNext = new Button { Text = ">", Dock = DockStyle.Right, Width = 40, FlatStyle = FlatStyle.Flat, ForeColor = Color.White }; btnNext.Click += (s, e) => { gosterilenAy = gosterilenAy.AddMonths(1); TakvimIzgarasiniOlustur(gosterilenAy); }; Label lblAy = new Label { Text = ay.ToString("MMMM yyyy"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.White, Font = new Font("Segoe UI", 10, FontStyle.Bold) }; pnlTop.Controls.AddRange(new Control[] { lblAy, btnPrev, btnNext }); pnlTakvimKutusu.Controls.Add(pnlTop); FlowLayoutPanel grid = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10) }; int gunSayisi = DateTime.DaysInMonth(ay.Year, ay.Month); int bosluk = ((int)new DateTime(ay.Year, ay.Month, 1).DayOfWeek == 0) ? 6 : (int)new DateTime(ay.Year, ay.Month, 1).DayOfWeek - 1; for (int i = 0; i < bosluk; i++) grid.Controls.Add(new Label { Width = 38, Height = 30 });
+            for (int i = 1; i <= gunSayisi; i++)
+            {
+                Button btn = new Button { Text = i.ToString(), Width = 38, Height = 30, FlatStyle = FlatStyle.Flat, BackColor = Color.White }; DateTime d = new DateTime(ay.Year, ay.Month, i); if (d < DateTime.Today) { btn.Enabled = false; btn.BackColor = Color.WhiteSmoke; }
+                btn.Click += (s, e) => {
+                    if (seciliTarih == d.ToString("dd.MM.yyyy"))
+                    {
+                        seciliTarih = "";
+                        lblTarihSecim.Text = "Tarih ▼";
+                    }
+                    else
+                    {
+                        seciliTarih = d.ToString("dd.MM.yyyy");
+                        lblTarihSecim.Text = seciliTarih;
+                    }
+                    pnlTakvimKutusu.Visible = false; FilmleriGetir();
+                };
+                grid.Controls.Add(btn);
+            }
+            pnlTakvimKutusu.Controls.Add(grid);
+        }
+
         private void VizyondakileriGetir()
         {
             pnlVizyonVitrin.Controls.Clear();
 
-            // 1. BAŞLIK
             Label lblBaslik = new Label { Text = "VİZYONDAKİLER & ÖNE ÇIKANLAR", Font = new Font("Segoe UI", 24, FontStyle.Bold), ForeColor = clrMor, AutoSize = true, Location = new Point(40, 20) };
             pnlVizyonVitrin.Controls.Add(lblBaslik);
 
-            // 2. BÜYÜK VE GENİŞ SLIDER
             int margin = 40;
             int sliderWidth = Screen.PrimaryScreen.Bounds.Width - (margin * 2) - 20;
             int sliderHeight = 650;
@@ -604,7 +647,6 @@ namespace SinemaOtomasyonu2
 
             SliderGuncelle();
 
-            // 3. ALTTAKİ FİLM LİSTESİ (DB'DEN GELİYOR)
             int startY = sliderHeight + 120;
             int startX = margin;
             int gap = 40;
@@ -616,7 +658,6 @@ namespace SinemaOtomasyonu2
                 using (SqlConnection con = Veritabani.BaglantiGetir())
                 {
                     con.Open();
-                    // DEĞİŞİKLİK BURADA: Artık rastgele 30 tane film getiriyor (Sinema, Tiyatro, Çocuk karışık)
                     string sql = "SELECT TOP 30 Ad, ResimYolu FROM Filmler ORDER BY NEWID()";
                     SqlCommand cmd = new SqlCommand(sql, con);
                     SqlDataReader dr = cmd.ExecuteReader();
