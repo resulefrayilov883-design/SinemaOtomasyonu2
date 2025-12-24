@@ -125,28 +125,41 @@ namespace SinemaOtomasyonu2
             pnlSol.Controls.Add(new Label { Text = "Özet:", Location = new Point(30, y), AutoSize = true, Font = new Font("Segoe UI", 10) });
             txtOzet = new TextBox { Location = new Point(30, y + 25), Width = 420, Height = 60, Multiline = true, Font = new Font("Segoe UI", 10) }; pnlSol.Controls.Add(txtOzet); y += 90;
 
-            // Görseller
-            pnlSol.Controls.Add(new Label { Text = "1. Dikey Afiş (Liste İçin):", Location = new Point(30, y), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
-            pbResimOnizleme = new PictureBox { Location = new Point(30, y + 25), Size = new Size(80, 110), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.LightGray, BorderStyle = BorderStyle.FixedSingle };
+            // --- GÖRSEL YÖNETİMİ (URL + TEST ET) ---
+
+            // 1. Dikey Afiş
+            pnlSol.Controls.Add(new Label { Text = "1. Dikey Afiş URL'si (İnternet Linki):", Location = new Point(30, y), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+            pbResimOnizleme = new PictureBox { Location = new Point(30, y + 25), Size = new Size(80, 110), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.LightGray, BorderStyle = BorderStyle.FixedSingle };
             pnlSol.Controls.Add(pbResimOnizleme);
-            txtResimYolu = new TextBox { Location = new Point(120, y + 25), Width = 280, ReadOnly = true, Font = new Font("Segoe UI", 10) }; pnlSol.Controls.Add(txtResimYolu);
-            btnResimSec = new Button { Text = "Seç", Size = new Size(50, 30), Location = new Point(410, y + 23), BackColor = clrMor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            btnResimSec.Click += (s, e) => ResimSec(txtResimYolu, pbResimOnizleme);
+
+            // Textbox yazılabilir yapıldı (ReadOnly = false)
+            txtResimYolu = new TextBox { Location = new Point(120, y + 25), Width = 280, ReadOnly = false, Font = new Font("Segoe UI", 10) };
+            pnlSol.Controls.Add(txtResimYolu);
+
+            // TEST ET BUTONU
+            btnResimSec = new Button { Text = "Test Et", Size = new Size(60, 30), Location = new Point(410, y + 23), BackColor = clrMor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+            btnResimSec.Click += (s, e) => ResimOnizle(txtResimYolu.Text, pbResimOnizleme);
             pnlSol.Controls.Add(btnResimSec);
             y += 130;
 
-            pnlSol.Controls.Add(new Label { Text = "2. Yatay Banner (Slider İçin):", Location = new Point(30, y), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+            // 2. Yatay Banner
+            pnlSol.Controls.Add(new Label { Text = "2. Yatay Banner URL'si (Slider İçin):", Location = new Point(30, y), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
             pbBannerOnizleme = new PictureBox { Location = new Point(30, y + 25), Size = new Size(150, 80), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.LightGray, BorderStyle = BorderStyle.FixedSingle };
             pnlSol.Controls.Add(pbBannerOnizleme);
-            txtBannerYolu = new TextBox { Location = new Point(190, y + 25), Width = 210, ReadOnly = true, Font = new Font("Segoe UI", 10) }; pnlSol.Controls.Add(txtBannerYolu);
-            btnBannerSec = new Button { Text = "Seç", Size = new Size(50, 30), Location = new Point(410, y + 23), BackColor = Color.Teal, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            btnBannerSec.Click += (s, e) => ResimSec(txtBannerYolu, pbBannerOnizleme);
+
+            // Textbox yazılabilir yapıldı (ReadOnly = false)
+            txtBannerYolu = new TextBox { Location = new Point(190, y + 25), Width = 210, ReadOnly = false, Font = new Font("Segoe UI", 10) };
+            pnlSol.Controls.Add(txtBannerYolu);
+
+            // TEST ET BUTONU
+            btnBannerSec = new Button { Text = "Test Et", Size = new Size(60, 30), Location = new Point(410, y + 23), BackColor = Color.Teal, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+            btnBannerSec.Click += (s, e) => ResimOnizle(txtBannerYolu.Text, pbBannerOnizleme);
             pnlSol.Controls.Add(btnBannerSec);
 
             chkVitrin = new CheckBox { Text = "Bu film SLIDER'da gösterilsin", Location = new Point(190, y + 60), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.Red };
             pnlSol.Controls.Add(chkVitrin);
 
-            // İÇERİK BUTONLARI (SAĞ PANEL)
+            // İÇERİK BUTONLARI
             Panel pnlSagButonlar = new Panel { Dock = DockStyle.Right, Width = 200, BackColor = Color.WhiteSmoke, Padding = new Padding(20) };
             tabIcerik.Controls.Add(pnlSagButonlar);
             int bY = 50; int bGap = 70;
@@ -165,7 +178,7 @@ namespace SinemaOtomasyonu2
             dgvFilmler.BringToFront();
 
             // =========================================================
-            // SEKME 2: SEANS YÖNETİMİ (FİLTRELİ)
+            // SEKME 2: SEANS YÖNETİMİ
             // =========================================================
             Panel pnlSeansSol = new Panel { Dock = DockStyle.Left, Width = 400, BackColor = Color.White, Padding = new Padding(20) };
             tabSeans.Controls.Add(pnlSeansSol);
@@ -251,15 +264,11 @@ namespace SinemaOtomasyonu2
             return new Button { Text = text, BackColor = bg, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Location = new Point(x, y), Size = new Size(160, 55), Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand };
         }
 
-        private void ResimSec(TextBox hedefTxt, PictureBox hedefPb)
+        // --- URL'den Resim Yükleme (Async) ---
+        private void ResimOnizle(string url, PictureBox pb)
         {
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = "Resim Dosyaları|*.jpg;*.jpeg;*.png;*.bmp;*.webp";
-            if (ofd.ShowDialog() == DialogResult.OK)
-            {
-                hedefTxt.Text = ofd.FileName;
-                hedefPb.ImageLocation = ofd.FileName;
-            }
+            if (string.IsNullOrWhiteSpace(url)) { pb.Image = null; return; }
+            try { pb.LoadAsync(url); } catch { pb.Image = null; } // Donmayı önler
         }
 
         // --- SQL İŞLEMLERİ (İÇERİK) ---
@@ -294,11 +303,11 @@ namespace SinemaOtomasyonu2
                     cmd.Parameters.AddWithValue("@yon", txtYonetmen.Text);
                     cmd.Parameters.AddWithValue("@oyun", txtOyuncular.Text);
                     cmd.Parameters.AddWithValue("@ozet", txtOzet.Text);
-                    cmd.Parameters.AddWithValue("@resim", txtResimYolu.Text);
+                    cmd.Parameters.AddWithValue("@resim", txtResimYolu.Text); // URL
                     cmd.Parameters.AddWithValue("@kat", cmbKategori.Text);
 
                     cmd.Parameters.AddWithValue("@vitrin", chkVitrin.Checked);
-                    cmd.Parameters.AddWithValue("@banner", txtBannerYolu.Text);
+                    cmd.Parameters.AddWithValue("@banner", txtBannerYolu.Text); // URL
 
                     // Sayı dönüşümü
                     string puanYazi = txtPuan.Text.Replace(".", ",");
@@ -375,7 +384,7 @@ namespace SinemaOtomasyonu2
             }
         }
 
-        // --- SEANS İŞLEMLERİ (FİLTRELİ VE LİMİTLİ - DONMA ÇÖZÜMÜ) ---
+        // --- SEANS İŞLEMLERİ ---
         private void SeanslariListele()
         {
             try
@@ -383,19 +392,16 @@ namespace SinemaOtomasyonu2
                 using (SqlConnection con = Veritabani.BaglantiGetir())
                 {
                     con.Open();
-
-                    // DONMAYI ÖNLEMEK İÇİN "TOP 1000" LİMİTİ KOYUYORUZ
                     string sorgu = @"SELECT TOP 1000 S.Id, F.Ad AS Film, F.Kategori, S.Sehir, S.Mekan, S.SalonAdi, S.Tarih, S.Saat 
                                      FROM Seanslar S 
                                      INNER JOIN Filmler F ON S.FilmId = F.Id 
                                      WHERE 1=1";
 
-                    // FİLTRE MANTIĞI
                     if (rbSeansSinema.Checked) sorgu += " AND F.Kategori = 'Sinema'";
                     else if (rbSeansTiyatro.Checked) sorgu += " AND F.Kategori = 'Tiyatro'";
                     else if (rbSeansCocuk.Checked) sorgu += " AND F.Kategori = 'Çocuk'";
 
-                    sorgu += " ORDER BY S.Id DESC"; // En son eklenenler üstte
+                    sorgu += " ORDER BY S.Id DESC";
 
                     SqlDataAdapter da = new SqlDataAdapter(sorgu, con);
                     DataTable dt = new DataTable();
@@ -424,7 +430,6 @@ namespace SinemaOtomasyonu2
             catch { }
         }
 
-        // SEANS EKLE
         private void BtnSeansEkle_Click(object sender, EventArgs e)
         {
             if (cmbSeansFilm.SelectedIndex == -1) { MessageBox.Show("Lütfen bir film seçiniz."); return; }
@@ -435,7 +440,7 @@ namespace SinemaOtomasyonu2
                     con.Open();
                     string sorgu = "INSERT INTO Seanslar (FilmId, Tarih, Saat, Sehir, Mekan, SalonAdi) VALUES (@fid, @tar, @saat, @seh, @mek, @sal)";
                     SqlCommand cmd = new SqlCommand(sorgu, con);
-                    cmd.Parameters.AddWithValue("@fid", Convert.ToInt32(cmbSeansFilm.SelectedValue)); // Sayı hatasını önler
+                    cmd.Parameters.AddWithValue("@fid", Convert.ToInt32(cmbSeansFilm.SelectedValue));
                     cmd.Parameters.AddWithValue("@tar", dtpSeansTarih.Value.ToString("yyyy-MM-dd"));
                     cmd.Parameters.AddWithValue("@saat", txtSeansSaat.Text);
                     cmd.Parameters.AddWithValue("@seh", cmbSeansSehir.Text);
@@ -449,7 +454,6 @@ namespace SinemaOtomasyonu2
             catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
         }
 
-        // SEANS GÜNCELLE
         private void BtnSeansGuncelle_Click(object sender, EventArgs e)
         {
             if (secilenSeansId == 0) return;
@@ -460,7 +464,7 @@ namespace SinemaOtomasyonu2
                     con.Open();
                     string sorgu = "UPDATE Seanslar SET FilmId=@fid, Tarih=@tar, Saat=@saat, Sehir=@seh, Mekan=@mek, SalonAdi=@sal WHERE Id=@id";
                     SqlCommand cmd = new SqlCommand(sorgu, con);
-                    cmd.Parameters.AddWithValue("@fid", Convert.ToInt32(cmbSeansFilm.SelectedValue)); // Sayı hatasını önler
+                    cmd.Parameters.AddWithValue("@fid", Convert.ToInt32(cmbSeansFilm.SelectedValue));
                     cmd.Parameters.AddWithValue("@tar", dtpSeansTarih.Value.ToString("yyyy-MM-dd"));
                     cmd.Parameters.AddWithValue("@saat", txtSeansSaat.Text);
                     cmd.Parameters.AddWithValue("@seh", cmbSeansSehir.Text);
@@ -475,7 +479,6 @@ namespace SinemaOtomasyonu2
             catch (Exception ex) { MessageBox.Show("Hata: " + ex.Message); }
         }
 
-        // SEANS SİL
         private void BtnSeansSil_Click(object sender, EventArgs e)
         {
             if (secilenSeansId == 0) { MessageBox.Show("Listeden silinecek seansı seçiniz."); return; }
@@ -495,20 +498,17 @@ namespace SinemaOtomasyonu2
             }
         }
 
-        // SEANS TABLO TIKLAMA
         private void DgvSeanslar_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex >= 0)
             {
                 secilenSeansId = Convert.ToInt32(dgvSeanslar.Rows[e.RowIndex].Cells["Id"].Value);
-                // Grid'den verileri alıp kutulara doldur
                 cmbSeansSehir.Text = dgvSeanslar.Rows[e.RowIndex].Cells["Sehir"].Value.ToString();
                 txtSeansMekan.Text = dgvSeanslar.Rows[e.RowIndex].Cells["Mekan"].Value.ToString();
                 txtSeansSalon.Text = dgvSeanslar.Rows[e.RowIndex].Cells["SalonAdi"].Value.ToString();
                 txtSeansSaat.Text = dgvSeanslar.Rows[e.RowIndex].Cells["Saat"].Value.ToString();
                 try { dtpSeansTarih.Value = Convert.ToDateTime(dgvSeanslar.Rows[e.RowIndex].Cells["Tarih"].Value); } catch { }
 
-                // Film Combobox'ını ayarla (Film Adına göre)
                 string filmAdi = dgvSeanslar.Rows[e.RowIndex].Cells["Film"].Value.ToString();
                 cmbSeansFilm.SelectedIndex = cmbSeansFilm.FindStringExact(filmAdi);
             }
@@ -522,7 +522,6 @@ namespace SinemaOtomasyonu2
             dtpSeansTarih.Value = DateTime.Now;
         }
 
-        // --- YARDIMCI METOTLAR ---
         private void DgvFilmler_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex >= 0)
@@ -541,8 +540,8 @@ namespace SinemaOtomasyonu2
                         txtOyuncular.Text = r["Oyuncular"].ToString();
                         txtOzet.Text = r["Ozet"].ToString();
                         txtPuan.Text = r["Puan"].ToString();
-                        txtResimYolu.Text = r["ResimYolu"].ToString();
-                        try { pbResimOnizleme.ImageLocation = txtResimYolu.Text; } catch { }
+                        txtResimYolu.Text = r["ResimYolu"].ToString(); // URL
+                        try { pbResimOnizleme.LoadAsync(txtResimYolu.Text); } catch { } // Async Yükle
 
                         if (r["Kategori"] != DBNull.Value) cmbKategori.Text = r["Kategori"].ToString();
                         if (r["Fiyat"] != DBNull.Value) txtFiyat.Text = r["Fiyat"].ToString();
@@ -550,10 +549,10 @@ namespace SinemaOtomasyonu2
                         if (r["Vitrin"] != DBNull.Value) chkVitrin.Checked = Convert.ToBoolean(r["Vitrin"]);
                         else chkVitrin.Checked = false;
 
-                        if (r["BannerResim"] != DBNull.Value) txtBannerYolu.Text = r["BannerResim"].ToString();
+                        if (r["BannerResim"] != DBNull.Value) txtBannerYolu.Text = r["BannerResim"].ToString(); // URL
                         else txtBannerYolu.Text = "";
 
-                        try { pbBannerOnizleme.ImageLocation = txtBannerYolu.Text; } catch { }
+                        try { pbBannerOnizleme.LoadAsync(txtBannerYolu.Text); } catch { } // Async Yükle
                     }
                 }
             }
